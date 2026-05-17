@@ -1,6 +1,8 @@
 import pygame
 from config.settings import (
-    GRAVITY, JUMP_FORCE, GROUND_Y, HITBOX_SIZE,
+    GRAVITY, JUMP_FORCE, GROUND_Y, HITBOX_SIZE, ANIM_OFFSET,
+    SHADOW_BASE_WIDTH, SHADOW_MIN_WIDTH, SHADOW_HEIGHT,
+    SHADOW_SCALE_FACTOR, SHADOW_Y_OFFSET,
     Colors
 )
 from typing import Optional, Dict, TYPE_CHECKING
@@ -20,8 +22,10 @@ class Character:
         self.last_direction: int = 1  # Последнее направление движения для idle
         self.jump_cooldown: int = 0
         self.color = Colors.BLUE
-        self.speed: int = 5
-        
+        self.speed: int = 7
+
+        self.animation_offset_y: int = ANIM_OFFSET
+
         # Анимации персонажа
         self.animations: Dict[str, 'Animation'] = {}
         self.current_animation: Optional['Animation'] = None
@@ -120,7 +124,7 @@ class Character:
     def draw(self, surface: pygame.Surface, offset_x: int = 0) -> None:
         """Отрисовка персонажа."""
         screen_x = self.rect.x + offset_x
-        screen_y = self.rect.y
+        screen_y_base = self.rect.y
 
         # Если включён режим текстур и есть активная анимация
         if self.use_texture and self.current_animation:
@@ -130,38 +134,43 @@ class Character:
                 # Для idle используем last_direction, для остальных - direction
                 flip_direction = self.last_direction if self.current_animation == self.animations.get('idle') else self.direction
 
-                draw_x = screen_x
+                frame_width = frame.get_width()
+                draw_x = screen_x + (self.rect.width - frame_width) // 2
+
+                # Смещаем анимацию по вертикали относительно хитбокса
+                draw_y = screen_y_base + self.animation_offset_y
 
                 if flip_direction < 0:
                     flipped_frame = pygame.transform.flip(frame, True, False)
-                    surface.blit(flipped_frame, (draw_x, screen_y))
+                    surface.blit(flipped_frame, (draw_x, draw_y))
                 else:
-                    surface.blit(frame, (draw_x, screen_y))
+                    surface.blit(frame, (draw_x, draw_y))
                 return
                 
         # Стандартная отрисовка (если нет текстуры или режим выключен)
-        # Тело
-        pygame.draw.rect(surface, self.color,
-                         (screen_x, screen_y, self.rect.width, self.rect.height),
-                         border_radius=10)
+                # Тело - центрируем относительно хитбокса
+                body_x = screen_x + (self.rect.width - 50) // 2
+                pygame.draw.rect(surface, self.color,
+                                 (body_x, screen_y_base, 50, self.rect.height),
+                                 border_radius=10)
 
-        # Голова
-        pygame.draw.circle(surface, Colors.SKIN,
-                           (screen_x + self.rect.width // 2, screen_y - 20), 25)
+                # Голова - по центру хитбокса
+                pygame.draw.circle(surface, Colors.SKIN,
+                                   (screen_x + self.rect.width // 2, screen_y_base - 20), 25)
 
-        # Глаз с учётом направления
-        eye_offset = 10 if self.direction > 0 else -10
-        pygame.draw.circle(surface, Colors.BLACK,
-                           (screen_x + self.rect.width // 2 + eye_offset, screen_y - 25), 5)
+                # Глаз с учётом направления
+                eye_offset = 10 if self.direction > 0 else -10
+                pygame.draw.circle(surface, Colors.BLACK,
+                                   (screen_x + self.rect.width // 2 + eye_offset, screen_y_base - 25), 5)
 
-        # Ноги с анимацией
-        leg_offset = self._calculate_leg_offset()
-        pygame.draw.line(surface, self.color,
-                         (screen_x + 15, screen_y + self.rect.height),
-                         (screen_x + 15, screen_y + self.rect.height + 20 + leg_offset), 8)
-        pygame.draw.line(surface, self.color,
-                         (screen_x + 35, screen_y + self.rect.height),
-                         (screen_x + 35, screen_y + self.rect.height + 20 - leg_offset), 8)
+                # Ноги с анимацией - от низа хитбокса
+                leg_offset = self._calculate_leg_offset()
+                pygame.draw.line(surface, self.color,
+                                 (screen_x + 15, screen_y_base + self.rect.height),
+                                 (screen_x + 15, screen_y_base + self.rect.height + 20 + leg_offset), 8)
+                pygame.draw.line(surface, self.color,
+                                 (screen_x + 35, screen_y_base + self.rect.height),
+                                 (screen_x + 35, screen_y_base + self.rect.height + 20 - leg_offset), 8)
 
     def _calculate_leg_offset(self) -> int:
         """Расчёт смещения ног для анимации."""
@@ -171,10 +180,19 @@ class Character:
 
     def draw_shadow(self, surface: pygame.Surface, offset_x: int = 0) -> None:
         """Отрисовка тени под персонажем."""
+        # Тень центрируется по горизонтали относительно центра хитбокса
         screen_x = self.rect.x + offset_x
-        shadow_width = max(20, 40 - abs(int(self.velocity_y)) * 2)
+        # Ширина тени зависит от вертикальной скорости (чем выше прыжок, тем меньше тень)
+        shadow_width = max(
+            SHADOW_MIN_WIDTH,
+            SHADOW_BASE_WIDTH - abs(int(self.velocity_y)) * SHADOW_SCALE_FACTOR
+        )
+        # Центрируем тень по центру хитбокса персонажа
+        shadow_x = screen_x + (self.rect.width - shadow_width) // 2
+        # Позиция Y с настраиваемым смещением
+        shadow_y = GROUND_Y - SHADOW_HEIGHT // 2 + SHADOW_Y_OFFSET
         pygame.draw.ellipse(surface, Colors.SHADOW,
-                            (screen_x + 5, GROUND_Y - 5, shadow_width, 10))
+                            (shadow_x, shadow_y, shadow_width, SHADOW_HEIGHT))
 
     @property
     def x(self) -> int:

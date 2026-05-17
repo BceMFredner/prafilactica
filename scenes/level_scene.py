@@ -188,9 +188,9 @@ class LevelScene(BaseScene):
         # Обновление камеры
         self.camera.update(self.character.x)
 
-        # Активация инфо-точек
+        # Активация инфо-точек (используем центр хитбокса персонажа)
         for point in self.info_points:
-            point.check_activation(self.character.x)
+            point.check_activation(self.character.x, self.character.rect)
 
     def draw(self) -> None:
         """Отрисовка уровня."""
