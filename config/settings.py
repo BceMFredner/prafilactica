@@ -11,8 +11,12 @@ SCREEN_WIDTH: int = 1920
 SCREEN_HEIGHT: int = 1080
 FPS: int = 60
 
-#Относительный центр
+#Относительные размеры
 MAIN_CENTRE: Tuple[int,int] = (SCREEN_WIDTH//2, SCREEN_HEIGHT//2)
+BUTTON_WIDTH: int=600
+BUTTON_HEIGHT: int=100
+
+BUTTON_CENTRE_COORD: Tuple[int,int]=(MAIN_CENTRE[0]-(BUTTON_WIDTH//2),MAIN_CENTRE[1]-(BUTTON_HEIGHT//2))
 
 
 # Физика
