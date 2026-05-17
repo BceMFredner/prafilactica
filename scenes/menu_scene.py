@@ -2,7 +2,7 @@ import pygame
 from typing import List
 from scenes.base_scene import BaseScene
 from ui.button import Button
-from config.settings import Colors, LEVEL_CONFIGS
+from config.settings import Colors, BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_CENTRE_COORD, MAIN_CENTRE
 
 
 class MenuScene(BaseScene):
@@ -16,21 +16,21 @@ class MenuScene(BaseScene):
     def _create_buttons(self) -> None:
         """Создание кнопок меню."""
         self.buttons = {
-            "pellicle": Button(100, 150, 300, 60, "Пелликула", Colors.BLUE, Colors.BLUE_HOVER),
-            "plaque": Button(100, 230, 300, 60, "Налет", Colors.BLUE, Colors.BLUE_HOVER),
-            "biofilm": Button(100, 310, 300, 60, "Бляшка", Colors.BLUE, Colors.BLUE_HOVER),
-            "supragingival": Button(600, 150, 300, 60, "Наддесневой камень",
+            "pellicle": Button(BUTTON_CENTRE_COORD[0]-350, BUTTON_CENTRE_COORD[1]-280, BUTTON_WIDTH, BUTTON_HEIGHT, "Пелликула", Colors.BLUE, Colors.BLUE_HOVER),
+            "plaque": Button(BUTTON_CENTRE_COORD[0]-350, BUTTON_CENTRE_COORD[1]-100, BUTTON_WIDTH, BUTTON_HEIGHT, "Налет", Colors.BLUE, Colors.BLUE_HOVER),
+            "biofilm": Button(BUTTON_CENTRE_COORD[0]-350, BUTTON_CENTRE_COORD[1]+80, BUTTON_WIDTH, BUTTON_HEIGHT, "Бляшка", Colors.BLUE, Colors.BLUE_HOVER),
+            "supragingival": Button(BUTTON_CENTRE_COORD[0]+350, BUTTON_CENTRE_COORD[1]-200, BUTTON_WIDTH, BUTTON_HEIGHT, "Наддесневой камень",
                                     Colors.PURPLE, Colors.PURPLE_HOVER),
-            "subgingival": Button(600, 230, 300, 60, "Поддесневой камень",
+            "subgingival": Button(BUTTON_CENTRE_COORD[0]+350, BUTTON_CENTRE_COORD[1]+0, BUTTON_WIDTH, BUTTON_HEIGHT, "Поддесневой камень",
                                   Colors.PURPLE, Colors.PURPLE_HOVER),
-            "quiz": Button(350, 470, 300, 60, "🏃 ЗАБЕГ (Квиз)",
+            "quiz": Button(BUTTON_CENTRE_COORD[0], BUTTON_CENTRE_COORD[1]+300, BUTTON_WIDTH, BUTTON_HEIGHT, "Квиз",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
-            "exit": Button(350, 550, 300, 60, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
+            "exit": Button(BUTTON_CENTRE_COORD[0], BUTTON_CENTRE_COORD[1]+430, BUTTON_WIDTH, BUTTON_HEIGHT, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
         }
 
     def _create_titles(self) -> None:
         """Создание заголовков разделов."""
-        title_font = pygame.font.Font(None, 48)
+        title_font = pygame.font.Font(None, 70)
         self.non_mineralized_title = title_font.render("Неминерализованные", True, Colors.WHITE)
         self.mineralized_title = title_font.render("Минерализованные", True, Colors.WHITE)
 
@@ -56,9 +56,9 @@ class MenuScene(BaseScene):
         self.screen.fill(Colors.DARK_BLUE)
 
         # Заголовки
-        self.screen.blit(self.non_mineralized_title, (80, 80))
-        self.screen.blit(self.mineralized_title, (580, 80))
-        pygame.draw.line(self.screen, Colors.GRAY, (500, 100), (500, 500), 2)
+        self.screen.blit(self.non_mineralized_title, (MAIN_CENTRE[0]-600,MAIN_CENTRE[1]-450))
+        self.screen.blit(self.mineralized_title, (MAIN_CENTRE[0]+100,MAIN_CENTRE[1]-450))
+        pygame.draw.line(self.screen, Colors.GRAY, (MAIN_CENTRE[0],MAIN_CENTRE[1]-350), (MAIN_CENTRE[0],MAIN_CENTRE[1]+150), 2)
 
         # Кнопки
         for btn in self.buttons.values():

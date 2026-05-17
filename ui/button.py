@@ -12,7 +12,7 @@ class Button:
             text: str,
             color: Tuple[int, int, int],
             hover_color: Tuple[int, int, int],
-            font_size: int = 32
+            font_size: int = 60
     ):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = text
