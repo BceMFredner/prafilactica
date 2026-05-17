@@ -12,6 +12,8 @@ class MenuScene(BaseScene):
         super().__init__(game)
         self._create_buttons()
         self._create_titles()
+        self.bg_image = pygame.image.load("./assets/images/backgroundmainmenu.png").convert()
+        self.bg_image = pygame.transform.scale(self.bg_image, (1920, 1080))
 
     def _create_buttons(self) -> None:
         """Создание кнопок меню."""
@@ -57,7 +59,7 @@ class MenuScene(BaseScene):
 
     def draw(self) -> None:
         """Отрисовка меню."""
-        self.screen.fill(Colors.DARK_BLUE)
+        self.screen.blit(self.bg_image,(0,0))
 
         # Заголовки
         self.screen.blit(self.non_mineralized_title, (MAIN_CENTRE[0]-600,MAIN_CENTRE[1]-480))
