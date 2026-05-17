@@ -19,7 +19,17 @@ BUTTON_HEIGHT: int=100
 BUTTON_CENTRE_COORD: Tuple[int,int]=(MAIN_CENTRE[0]-(BUTTON_WIDTH//2),MAIN_CENTRE[1]-(BUTTON_HEIGHT//2))
 
 PLAYER_SIZE: Tuple[int,int] = (512, 512)
-HITBOX_SIZE: Tuple[int,int] = (512, 512)
+HITBOX_SIZE: Tuple[int,int] = (170, 400)
+
+#смещение анимации персонажа по вертикали
+ANIM_OFFSET: int = -58
+
+# Настройки тени персонажа
+SHADOW_BASE_WIDTH: int = 100          # Базовая ширина тени
+SHADOW_MIN_WIDTH: int = 20           # Минимальная ширина тени
+SHADOW_HEIGHT: int = 17             # Высота тени
+SHADOW_SCALE_FACTOR: float = 3     # Коэффициент уменьшения от скорости прыжка
+SHADOW_Y_OFFSET: int = -11
 
 # Физика
 GRAVITY: float = 0.6
@@ -32,8 +42,8 @@ CAMERA_OFFSET_RATIO: float = 1/3
 PARALLAX_SPEED: float = 1
 
 # InfoPoint
-INFOPOINT_TRIGGER_RADIUS: int = 150
-INFOPOINT_SCREEN_Y: int = 150
+INFOPOINT_TRIGGER_RADIUS: int = 30
+INFOPOINT_SCREEN_Y: int = 120
 
 
 @dataclass(frozen=True)

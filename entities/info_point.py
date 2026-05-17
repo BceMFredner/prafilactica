@@ -51,9 +51,15 @@ class InfoPoint:
                 (self.IMG_WIDTH, self.IMG_HEIGHT)
             )
 
-    def check_activation(self, char_x: int) -> None:
+    def check_activation(self, char_x: int, char_rect: pygame.Rect = None) -> None:
         """Проверка активации при приближении персонажа."""
-        if abs(char_x - self.x) < INFOPOINT_TRIGGER_RADIUS:
+        # Используем центр хитбокса персонажа для более точной проверки
+        if char_rect:
+            char_center_x = char_rect.centerx
+        else:
+            char_center_x = char_x
+
+        if abs(char_center_x - self.x) < INFOPOINT_TRIGGER_RADIUS:
             self.activated = True
 
     def draw_marker(self, surface: pygame.Surface, offset_x: int, ground_y: int, debug_mode: bool = False) -> None:
