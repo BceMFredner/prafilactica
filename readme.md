@@ -5,7 +5,6 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![Pygame Version](https://img.shields.io/badge/pygame-2.5.0+-green.svg)](https://www.pygame.org/news)
-[![License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 ---
 

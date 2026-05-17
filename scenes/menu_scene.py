@@ -31,11 +31,11 @@ class MenuScene(BaseScene):
                                     Colors.PURPLE, Colors.PURPLE_HOVER),
             "subgingival": Button(BUTTON_CENTER_COORD[0]+350, BUTTON_CENTER_COORD[1]-70, BUTTON_WIDTH, BUTTON_HEIGHT, "Поддесневой камень",
                                   Colors.PURPLE, Colors.PURPLE_HOVER),
-            "authors": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+340, BUTTON_WIDTH, BUTTON_HEIGHT, "Авторы",
+            "authors": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+300, BUTTON_WIDTH, BUTTON_HEIGHT, "Авторы",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
-            "quiz": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+230, BUTTON_WIDTH, BUTTON_HEIGHT, "Квиз",
+            "quiz": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+190, BUTTON_WIDTH, BUTTON_HEIGHT, "Квиз",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
-            "exit": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+450, BUTTON_WIDTH, BUTTON_HEIGHT, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
+            "exit": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+410, BUTTON_WIDTH, BUTTON_HEIGHT, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
         }
 
     def _create_titles(self) -> None:
