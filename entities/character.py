@@ -17,6 +17,7 @@ class Character:
         self.velocity_y: float = 0
         self.on_ground: bool = True
         self.direction: int = 1
+        self.last_direction: int = 1  # Последнее направление движения для idle
         self.jump_cooldown: int = 0
         self.color = Colors.BLUE
         self.speed: int = 5
@@ -110,6 +111,7 @@ class Character:
         self.rect.x += dx * self.speed
         if dx != 0:
             self.direction = 1 if dx > 0 else -1
+            self.last_direction = self.direction  # Запоминаем последнее направление движения
 
     def constrain_position(self, min_x: int, max_x: int) -> None:
         """Ограничение позиции в пределах уровня."""
@@ -125,7 +127,9 @@ class Character:
             frame = self.current_animation.get_current_frame()
             if frame:
                 # Отражаем по горизонтали если направление влево
-                if self.direction < 0:
+                # Для idle используем last_direction, для остальных - direction
+                flip_direction = self.last_direction if self.current_animation == self.animations.get('idle') else self.direction
+                if flip_direction < 0:
                     flipped_frame = pygame.transform.flip(frame, True, False)
                     surface.blit(flipped_frame, (screen_x, screen_y))
                 else:
