@@ -2,7 +2,7 @@ import pygame
 from typing import List
 from scenes.base_scene import BaseScene
 from ui.button import Button
-from config.settings import Colors, LEVEL_CONFIGS
+from config.settings import Colors, MAIN_CENTRE
 
 
 class MenuScene(BaseScene):
@@ -16,16 +16,16 @@ class MenuScene(BaseScene):
     def _create_buttons(self) -> None:
         """Создание кнопок меню."""
         self.buttons = {
-            "pellicle": Button(100, 150, 300, 60, "Пелликула", Colors.BLUE, Colors.BLUE_HOVER),
-            "plaque": Button(100, 230, 300, 60, "Налет", Colors.BLUE, Colors.BLUE_HOVER),
-            "biofilm": Button(100, 310, 300, 60, "Бляшка", Colors.BLUE, Colors.BLUE_HOVER),
-            "supragingival": Button(600, 150, 300, 60, "Наддесневой камень",
+            "pellicle": Button(MAIN_CENTRE[0]-500, 300, 600, 100, "Пелликула", Colors.BLUE, Colors.BLUE_HOVER),
+            "plaque": Button(MAIN_CENTRE[0]-500, 450, 600, 100, "Налет", Colors.BLUE, Colors.BLUE_HOVER),
+            "biofilm": Button(MAIN_CENTRE[0]-500, 630, 600, 100, "Бляшка", Colors.BLUE, Colors.BLUE_HOVER),
+            "supragingival": Button(MAIN_CENTRE[0]+300, 300, 600, 100, "Наддесневой камень",
                                     Colors.PURPLE, Colors.PURPLE_HOVER),
-            "subgingival": Button(600, 230, 300, 60, "Поддесневой камень",
+            "subgingival": Button(MAIN_CENTRE[0]+300, 550, 600, 100, "Поддесневой камень",
                                   Colors.PURPLE, Colors.PURPLE_HOVER),
-            "quiz": Button(350, 470, 300, 60, "🏃 ЗАБЕГ (Квиз)",
+            "quiz": Button(MAIN_CENTRE[0], 800, 600, 100, "Квиз",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
-            "exit": Button(350, 550, 300, 60, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
+            "exit": Button(0, 900, 600, 100, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
         }
 
     def _create_titles(self) -> None:
