@@ -7,7 +7,7 @@ from ui.quiz_manager import QuizManager
 from core.camera import Camera
 from config.settings import (
     SCREEN_WIDTH, GROUND_Y, Colors, LEVEL_CONFIGS,
-    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, SCREEN_HEIGHT
+    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, SCREEN_HEIGHT, PLAYER_SIZE
 )
 from utils.resources import ResourceManager
 
@@ -31,6 +31,8 @@ class LevelScene(BaseScene):
 
         self.bg_image: Optional[pygame.Surface] = None
         self.bg_width: int = 0
+        # Дебаг режим для отображения хитбоксов
+        self.debug_mode: bool = False
 
     def on_enter(self, level_name: str = "pellicle") -> None:
         """Инициализация уровня."""
@@ -52,8 +54,8 @@ class LevelScene(BaseScene):
         # === IDLE (бездействие) - 4 кадра ===
         idle_config = AnimationConfig(
             frame_range=(0, 3),        # Кадры с 0 по 3 (всего 4 кадра)
-            frame_duration=150,        # 150мс на кадр = медленная анимация
-            size=(256, 256),           # Размер персонажа 256x256
+            frame_duration=300,        # 150мс на кадр = медленная анимация
+            size=PLAYER_SIZE,           # Размер персонажа 256x256
             skip_frames=0,             # Без пропуска кадров
             loop=True                  # Зациклить
         )
@@ -66,8 +68,8 @@ class LevelScene(BaseScene):
         # === WALK (ходьба) - 6 кадров ===
         walk_config = AnimationConfig(
             frame_range=(0, 5),        # Кадры с 0 по 5 (всего 6 кадров)
-            frame_duration=100,        # 100мс на кадр = быстрее чем idle
-            size=(256, 256),           # Размер персонажа 256x256
+            frame_duration=150,        # 100мс на кадр = быстрее чем idle
+            size=PLAYER_SIZE,           # Размер персонажа 256x256
             skip_frames=0,             # Без пропуска кадров
             loop=True                  # Зациклить
         )
@@ -79,9 +81,9 @@ class LevelScene(BaseScene):
         
         # === JUMP (прыжок) - 8 кадров ===
         jump_config = AnimationConfig(
-            frame_range=(0, 7),        # Кадры с 0 по 7 (всего 8 кадров)
-            frame_duration=80,         # 80мс на кадр = быстрая анимация
-            size=(256, 256),           # Размер персонажа 256x256
+            frame_range=(2, 7),        # Кадры с 0 по 7 (всего 8 кадров)
+            frame_duration=160,         # 80мс на кадр = быстрая анимация
+            size=PLAYER_SIZE,           # Размер персонажа 256x256
             skip_frames=0,             # Без пропуска кадров
             loop=False                 # НЕ зацикливать (проиграть 1 раз)
         )
@@ -128,6 +130,9 @@ class LevelScene(BaseScene):
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.game.switch_scene("menu")
+                    return
+                if event.key == pygame.K_F1:
+                    self.debug_mode = not self.debug_mode
                     return
                 if event.key == pygame.K_SPACE and not self._is_quiz_active():
                     self.character.jump()
@@ -219,8 +224,8 @@ class LevelScene(BaseScene):
         """Отрисовка информационных точек."""
         offset = -self.camera.x if self.camera else 0
         for point in self.info_points:
-            point.draw_marker(self.screen, offset, GROUND_Y)
-            point.draw(self.screen, offset)
+            point.draw_marker(self.screen, offset, GROUND_Y, self.debug_mode)
+            point.draw(self.screen, offset, self.debug_mode)
 
     def _draw_character(self) -> None:
         """Отрисовка персонажа."""
@@ -230,6 +235,34 @@ class LevelScene(BaseScene):
         offset = -self.camera.x
         self.character.draw_shadow(self.screen, offset)
         self.character.draw(self.screen, offset)
+
+        # Отрисовка хитбоксов в дебаг режиме
+        if self.debug_mode:
+            # Хитбокс персонажа
+            debug_rect = pygame.Rect(self.character.rect.x + offset,
+                                     self.character.rect.y,
+                                     self.character.rect.width,
+                                     self.character.rect.height)
+            pygame.draw.rect(self.screen, Colors.RED, debug_rect, 2)
+
+            # Линия направления
+            center_x = self.character.rect.centerx + offset
+            center_y = self.character.rect.centery
+            direction_end_x = center_x + (50 * self.character.direction)
+            pygame.draw.line(self.screen, Colors.GREEN,
+                             (center_x, center_y),
+                             (direction_end_x, center_y), 3)
+
+            # Хитбокс пола (линия земли)
+            ground_y = GROUND_Y
+            pygame.draw.line(self.screen, Colors.BLUE,
+                             (0, ground_y),
+                             (SCREEN_WIDTH, ground_y), 3)
+
+            # Подпись для пола
+            font = pygame.font.Font(None, 24)
+            ground_label = font.render("GROUND HITBOX", True, Colors.BLUE)
+            self.screen.blit(ground_label, (10, ground_y - 25))
 
     def _draw_ui(self) -> None:
         """Отрисовка интерфейса."""
@@ -248,6 +281,10 @@ class LevelScene(BaseScene):
                              (SCREEN_WIDTH // 2 - 100, 10, 200, 20))
             pygame.draw.rect(self.screen, Colors.GREEN,
                              (SCREEN_WIDTH // 2 - 100, 10, 200 * progress / 100, 20))
+            # Индикатор дебаг режима
+        debug_text = font.render("DEBUG: ON" if self.debug_mode else "DEBUG: OFF",
+                                 True, Colors.RED if self.debug_mode else Colors.GRAY)
+        self.screen.blit(debug_text, (SCREEN_WIDTH - 150, 10))
 
     def _is_quiz_active(self) -> bool:
         """Проверка активности викторины."""

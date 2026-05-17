@@ -1,6 +1,6 @@
 import pygame
 from config.settings import (
-    GRAVITY, JUMP_FORCE, GROUND_Y, CHAR_WIDTH, CHAR_HEIGHT,
+    GRAVITY, JUMP_FORCE, GROUND_Y, HITBOX_SIZE,
     Colors
 )
 from typing import Optional, Dict, TYPE_CHECKING
@@ -13,7 +13,7 @@ class Character:
     """Игровой персонаж с физикой и отрисовкой."""
 
     def __init__(self, x: int, y: int):
-        self.rect = pygame.Rect(x, y, CHAR_WIDTH, CHAR_HEIGHT)
+        self.rect = pygame.Rect(x, y, HITBOX_SIZE[0], HITBOX_SIZE[1])
         self.velocity_y: float = 0
         self.on_ground: bool = True
         self.direction: int = 1
@@ -129,11 +129,14 @@ class Character:
                 # Отражаем по горизонтали если направление влево
                 # Для idle используем last_direction, для остальных - direction
                 flip_direction = self.last_direction if self.current_animation == self.animations.get('idle') else self.direction
+
+                draw_x = screen_x
+
                 if flip_direction < 0:
                     flipped_frame = pygame.transform.flip(frame, True, False)
-                    surface.blit(flipped_frame, (screen_x, screen_y))
+                    surface.blit(flipped_frame, (draw_x, screen_y))
                 else:
-                    surface.blit(frame, (screen_x, screen_y))
+                    surface.blit(frame, (draw_x, screen_y))
                 return
                 
         # Стандартная отрисовка (если нет текстуры или режим выключен)

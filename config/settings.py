@@ -18,17 +18,18 @@ BUTTON_HEIGHT: int=100
 
 BUTTON_CENTRE_COORD: Tuple[int,int]=(MAIN_CENTRE[0]-(BUTTON_WIDTH//2),MAIN_CENTRE[1]-(BUTTON_HEIGHT//2))
 
+PLAYER_SIZE: Tuple[int,int] = (512, 512)
+HITBOX_SIZE: Tuple[int,int] = (512, 512)
 
 # Физика
 GRAVITY: float = 0.6
-JUMP_FORCE: float = -12
-GROUND_Y: int = 530
-CHAR_WIDTH: int = 50
-CHAR_HEIGHT: int = 80
+JUMP_FORCE: float = -16
+GROUND_Y: int = SCREEN_HEIGHT-200
+
 
 # Камера
 CAMERA_OFFSET_RATIO: float = 1/3
-PARALLAX_SPEED: float = 0.3
+PARALLAX_SPEED: float = 1
 
 # InfoPoint
 INFOPOINT_TRIGGER_RADIUS: int = 150

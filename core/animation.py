@@ -197,7 +197,7 @@ class TextureManager:
                 start = max(0, config.frame_range[0])
                 end = min(len(frames_data), config.frame_range[1])
                 
-            for i in range(start, end, config.skip_frames):
+            for i in range(start, end, max(1, config.skip_frames)):
                 frame_data = frames_data[i]
                 
                 # Конвертируем в pygame Surface
