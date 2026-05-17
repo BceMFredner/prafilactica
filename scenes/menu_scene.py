@@ -78,8 +78,8 @@ class MenuScene(BaseScene):
         self.bg_y = max(-max_offset_y, min(max_offset_y, offset_y))
 
     def draw(self) -> None:
-        # Отрисовка фона со смещением
-        self.screen.blit(self.bg_image, (-self.bg_x, -self.bg_y))
+        # Отрисовка фона со смещением (добавлено +150 для смещения вправо)
+        self.screen.blit(self.bg_image, (-self.bg_x - 90, -self.bg_y))
 
         # Заголовки
         self.screen.blit(self.non_mineralized_title, (MAIN_CENTRE[0]-600,MAIN_CENTRE[1]-480))
