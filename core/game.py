@@ -1,6 +1,6 @@
 import pygame
 from config.settings import FPS
-from scenes import MenuScene, LevelScene
+from scenes import MenuScene, LevelScene, AuthorsScene
 
 
 class Game:
@@ -22,6 +22,7 @@ class Game:
         """Регистрация сцен."""
         self.scenes["menu"] = MenuScene(self)
         self.scenes["level"] = LevelScene(self)
+        self.scenes["authors"] = AuthorsScene(self)
         self.switch_scene("menu")
 
     def switch_scene(self, scene_name: str, **kwargs) -> None:
