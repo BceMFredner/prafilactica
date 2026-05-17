@@ -7,7 +7,7 @@ from ui.quiz_manager import QuizManager
 from core.camera import Camera
 from config.settings import (
     SCREEN_WIDTH, GROUND_Y, Colors, LEVEL_CONFIGS,
-    CAMERA_OFFSET_RATIO, PARALLAX_SPEED
+    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, SCREEN_HEIGHT
 )
 from utils.resources import ResourceManager
 
@@ -64,8 +64,8 @@ class LevelScene(BaseScene):
 
     def _load_background(self) -> None:
         """Загрузка и подготовка фонового изображения."""
-        bg_path = "assets/images/background.png"
-        self.bg_image = ResourceManager.load_image(bg_path, (SCREEN_WIDTH, 1080))
+        # Путь указывается относительно IMAGES_DIR (assets/images/)
+        self.bg_image = ResourceManager.load_image("background.png", height=SCREEN_HEIGHT)
         if self.bg_image:
             self.bg_width = self.bg_image.get_width()
 
@@ -129,13 +129,20 @@ class LevelScene(BaseScene):
             self.quiz.draw(self.screen)
 
     def _draw_background(self) -> None:
-        """Отрисовка параллакс-фона."""
+        """Отрисовка циклического фона с параллаксом."""
         if self.bg_image and self.camera:
+            # Позиция фона зависит от позиции камеры с эффектом параллакса
             bg_offset = -(self.camera.x * PARALLAX_SPEED) % self.bg_width
+
+            # Рисуем фон циклично: сначала заполняем всю ширину экрана
             x = bg_offset
             while x < SCREEN_WIDTH:
                 self.screen.blit(self.bg_image, (x, 0))
                 x += self.bg_width
+
+            # Если нужно, дорисовываем еще один тайл слева (для плавного перехода)
+            if bg_offset > 0:
+                self.screen.blit(self.bg_image, (bg_offset - self.bg_width, 0))
         else:
             self.screen.fill(Colors.SKY_BLUE)
 
