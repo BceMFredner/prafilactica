@@ -53,10 +53,10 @@ class AuthorsScene(BaseScene):
         # Заголовок
         title = self.title_font.render("АВТОРЫ ПРОЕКТА", True, (255, 255, 255))
         title_rect = title.get_rect(center=(500, 80))
-        screen.blit(title, title_rect)
+        self.screen.blit(title, title_rect)
 
         # Подчёркивание
-        pygame.draw.line(screen, (52, 152, 219), (200, 130), (800, 130), 3)
+        pygame.draw.line(self.screen, (52, 152, 219), (200, 130), (800, 130), 3)
 
         # Текст авторов
         y_offset = 180
@@ -78,16 +78,17 @@ class AuthorsScene(BaseScene):
 
             text_surface = font.render(line, True, color)
             text_rect = text_surface.get_rect(center=(500, y_offset))
-            screen.blit(text_surface, text_rect)
+            self.screen.blit(text_surface, text_rect)
             y_offset += 40
 
         # Кнопка назад
-        self.btn_back.draw(screen)
+        self.btn_back.draw(self.screen)
 
-    def handle_events(self, event):
-        if event.type == pygame.MOUSEBUTTONDOWN:
-            if self.btn_back.is_clicked(event):
-                self.game.switch_scene("menu")
+    def handle_events(self, events):
+        for event in events:
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if self.btn_back.is_clicked(event):
+                    self.game.switch_scene("menu")
 
     def update(self, dt):
         pass  # Никакой анимации, статичная сцена
