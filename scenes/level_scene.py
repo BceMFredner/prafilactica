@@ -45,6 +45,23 @@ class LevelScene(BaseScene):
 
         # Персонаж
         self.character = Character(100, GROUND_Y - 80)
+        
+        # Пример загрузки анимации из GIF (раскомментируйте и укажите свой файл)
+        # from core.animation import AnimationConfig
+        # config_anim = AnimationConfig(
+        #     frame_range=(0, 10),      # Использовать кадры с 0 по 10
+        #     frame_duration=100,       # Длительность каждого кадра 100мс
+        #     size=(50, 80),            # Размер кадров
+        #     skip_frames=1,            # Не пропускать кадры
+        #     loop=True                 # Зациклить анимацию
+        # )
+        # self.character.load_animation_from_gif(
+        #     "assets/images/character.gif",  # Путь к GIF файлу
+        #     "idle",                         # Имя анимации
+        #     config_anim                     # Конфигурация
+        # )
+        # self.character.set_animation("idle")
+        # self.character.set_texture_mode(True)  # Включить режим текстур
 
         # Камера
         self.camera = Camera(SCREEN_WIDTH, self.level_width, CAMERA_OFFSET_RATIO)
@@ -104,6 +121,10 @@ class LevelScene(BaseScene):
         # Физика
         self.character.update()
         self.character.constrain_position(0, self.level_width)
+
+        # Обновление анимаций (если есть)
+        if hasattr(self.character, 'current_animation') and self.character.current_animation:
+            self.character.current_animation.update(int(dt * 1000))  # dt в секундах, переводим в мс
 
         # Проверка триггеров викторины
         if self.quiz_mode and self.current_quiz_idx < len(self.quiz_triggers):
