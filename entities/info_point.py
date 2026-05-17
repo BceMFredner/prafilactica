@@ -56,12 +56,19 @@ class InfoPoint:
         if abs(char_x - self.x) < INFOPOINT_TRIGGER_RADIUS:
             self.activated = True
 
-    def draw_marker(self, surface: pygame.Surface, offset_x: int, ground_y: int) -> None:
+    def draw_marker(self, surface: pygame.Surface, offset_x: int, ground_y: int, debug_mode: bool = False) -> None:
         """Отрисовка маркера точки на земле."""
         pygame.draw.circle(surface, Colors.GOLD,
                            (int(self.x + offset_x), ground_y), 8)
 
-    def draw(self, surface: pygame.Surface, offset_x: int) -> None:
+        # Отрисовка хитбокса в дебаг режиме
+        if debug_mode:
+            trigger_rect = pygame.Rect(int(self.x + offset_x - INFOPOINT_TRIGGER_RADIUS),
+                                       ground_y - 20,
+                                       INFOPOINT_TRIGGER_RADIUS * 2, 40)
+            pygame.draw.rect(surface, Colors.BLUE, trigger_rect, 2)
+
+    def draw(self, surface: pygame.Surface, offset_x: int, debug_mode: bool = False) -> None:
         """Отрисовка информационного окна."""
         if not self.activated:
             return
