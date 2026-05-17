@@ -46,22 +46,54 @@ class LevelScene(BaseScene):
         # Персонаж
         self.character = Character(100, GROUND_Y - 80)
         
-        # Пример загрузки анимации из GIF (раскомментируйте и укажите свой файл)
-        # from core.animation import AnimationConfig
-        # config_anim = AnimationConfig(
-        #     frame_range=(0, 10),      # Использовать кадры с 0 по 10
-        #     frame_duration=100,       # Длительность каждого кадра 100мс
-        #     size=(50, 80),            # Размер кадров
-        #     skip_frames=1,            # Не пропускать кадры
-        #     loop=True                 # Зациклить анимацию
-        # )
-        # self.character.load_animation_from_gif(
-        #     "assets/images/character.gif",  # Путь к GIF файлу
-        #     "idle",                         # Имя анимации
-        #     config_anim                     # Конфигурация
-        # )
-        # self.character.set_animation("idle")
-        # self.character.set_texture_mode(True)  # Включить режим текстур
+        # Загрузка анимаций из GIF файлов
+        from core.animation import AnimationConfig
+        
+        # === IDLE (бездействие) - 4 кадра ===
+        idle_config = AnimationConfig(
+            frame_range=(0, 3),        # Кадры с 0 по 3 (всего 4 кадра)
+            frame_duration=150,        # 150мс на кадр = медленная анимация
+            size=(256, 256),           # Размер персонажа 256x256
+            skip_frames=0,             # Без пропуска кадров
+            loop=True                  # Зациклить
+        )
+        self.character.load_animation_from_gif(
+            "assets/images/man_idle.gif",
+            "idle",
+            idle_config
+        )
+        
+        # === WALK (ходьба) - 6 кадров ===
+        walk_config = AnimationConfig(
+            frame_range=(0, 5),        # Кадры с 0 по 5 (всего 6 кадров)
+            frame_duration=100,        # 100мс на кадр = быстрее чем idle
+            size=(256, 256),           # Размер персонажа 256x256
+            skip_frames=0,             # Без пропуска кадров
+            loop=True                  # Зациклить
+        )
+        self.character.load_animation_from_gif(
+            "assets/images/man_walk.gif",
+            "walk",
+            walk_config
+        )
+        
+        # === JUMP (прыжок) - 8 кадров ===
+        jump_config = AnimationConfig(
+            frame_range=(0, 7),        # Кадры с 0 по 7 (всего 8 кадров)
+            frame_duration=80,         # 80мс на кадр = быстрая анимация
+            size=(256, 256),           # Размер персонажа 256x256
+            skip_frames=0,             # Без пропуска кадров
+            loop=False                 # НЕ зацикливать (проиграть 1 раз)
+        )
+        self.character.load_animation_from_gif(
+            "assets/images/man_jump.gif",
+            "jump",
+            jump_config
+        )
+        
+        # Установить начальную анимацию и включить режим текстур
+        self.character.set_animation("idle")
+        self.character.set_texture_mode(True)
 
         # Камера
         self.camera = Camera(SCREEN_WIDTH, self.level_width, CAMERA_OFFSET_RATIO)
@@ -113,6 +145,8 @@ class LevelScene(BaseScene):
 
         # Управление
         keys = pygame.key.get_pressed()
+        is_moving = keys[pygame.K_RIGHT] or keys[pygame.K_d] or keys[pygame.K_LEFT] or keys[pygame.K_a]
+        
         if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
             self.character.move(1)
         if keys[pygame.K_LEFT] or keys[pygame.K_a]:
@@ -121,6 +155,20 @@ class LevelScene(BaseScene):
         # Физика
         self.character.update()
         self.character.constrain_position(0, self.level_width)
+
+        # === Переключение анимаций ===
+        if not self.character.on_ground:
+            # В воздухе - анимация прыжка
+            if self.character.current_animation != self.character.get_animation("jump"):
+                self.character.set_animation("jump", reset=True)
+        elif is_moving:
+            # Движение - анимация ходьбы
+            if self.character.current_animation != self.character.get_animation("walk"):
+                self.character.set_animation("walk", reset=False)
+        else:
+            # Стоит на месте - анимация бездействия
+            if self.character.current_animation != self.character.get_animation("idle"):
+                self.character.set_animation("idle", reset=False)
 
         # Обновление анимаций (если есть)
         if hasattr(self.character, 'current_animation') and self.character.current_animation:
