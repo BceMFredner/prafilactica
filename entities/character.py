@@ -1,21 +1,85 @@
 import pygame
 from config.settings import (
-    GRAVITY, JUMP_FORCE, GROUND_Y, CHAR_WIDTH, CHAR_HEIGHT,
+    GRAVITY, JUMP_FORCE, GROUND_Y, HITBOX_SIZE,
     Colors
 )
+from typing import Optional, Dict, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from core.animation import Animation, AnimationConfig
 
 
 class Character:
     """Игровой персонаж с физикой и отрисовкой."""
 
     def __init__(self, x: int, y: int):
-        self.rect = pygame.Rect(x, y, CHAR_WIDTH, CHAR_HEIGHT)
+        self.rect = pygame.Rect(x, y, HITBOX_SIZE[0], HITBOX_SIZE[1])
         self.velocity_y: float = 0
         self.on_ground: bool = True
         self.direction: int = 1
+        self.last_direction: int = 1  # Последнее направление движения для idle
         self.jump_cooldown: int = 0
         self.color = Colors.BLUE
         self.speed: int = 5
+        
+        # Анимации персонажа
+        self.animations: Dict[str, 'Animation'] = {}
+        self.current_animation: Optional['Animation'] = None
+        self.use_texture: bool = False  # Использовать текстуру вместо стандартной отрисовки
+        
+    def add_animation(self, name: str, animation: 'Animation') -> None:
+        """Добавить анимацию персонажу."""
+        self.animations[name] = animation
+        
+    def set_animation(self, name: str, reset: bool = True) -> bool:
+        """
+        Установить активную анимацию.
+        
+        Args:
+            name: Имя анимации
+            reset: Сбросить анимацию в начало
+            
+        Returns:
+            True если анимация найдена и установлена
+        """
+        if name in self.animations:
+            if self.current_animation != self.animations[name]:
+                self.current_animation = self.animations[name]
+                self.current_animation.play(reset=reset)
+            return True
+        return False
+        
+    def get_animation(self, name: str) -> Optional['Animation']:
+        """Получить анимацию по имени."""
+        return self.animations.get(name)
+        
+    def load_animation_from_gif(self, gif_path: str, animation_name: str,
+                                config: Optional['AnimationConfig'] = None) -> 'Animation':
+        """
+        Загрузить анимацию из GIF файла.
+        
+        Args:
+            gif_path: Путь к GIF файлу
+            animation_name: Имя анимации для хранения
+            config: Конфигурация извлечения кадров
+            
+        Returns:
+            Объект Animation
+        """
+        # Ленивый импорт для избежания циклического импорта
+        from core.animation import TextureManager
+        animation = TextureManager.load_gif_animation(gif_path, animation_name, config)
+        self.add_animation(animation_name, animation)
+        return animation
+        
+    def load_texture(self, texture_path: str, size: Optional[tuple] = None) -> pygame.Surface:
+        """Загрузить текстуру для персонажа."""
+        from core.animation import TextureManager
+        return TextureManager.load_texture(texture_path, size=size)
+        
+    def set_texture_mode(self, enabled: bool) -> None:
+        """Включить/выключить режим использования текстур."""
+        self.use_texture = enabled
 
     def update(self) -> None:
         """Обновление физики персонажа."""
@@ -47,6 +111,7 @@ class Character:
         self.rect.x += dx * self.speed
         if dx != 0:
             self.direction = 1 if dx > 0 else -1
+            self.last_direction = self.direction  # Запоминаем последнее направление движения
 
     def constrain_position(self, min_x: int, max_x: int) -> None:
         """Ограничение позиции в пределах уровня."""
@@ -57,6 +122,24 @@ class Character:
         screen_x = self.rect.x + offset_x
         screen_y = self.rect.y
 
+        # Если включён режим текстур и есть активная анимация
+        if self.use_texture and self.current_animation:
+            frame = self.current_animation.get_current_frame()
+            if frame:
+                # Отражаем по горизонтали если направление влево
+                # Для idle используем last_direction, для остальных - direction
+                flip_direction = self.last_direction if self.current_animation == self.animations.get('idle') else self.direction
+
+                draw_x = screen_x
+
+                if flip_direction < 0:
+                    flipped_frame = pygame.transform.flip(frame, True, False)
+                    surface.blit(flipped_frame, (draw_x, screen_y))
+                else:
+                    surface.blit(frame, (draw_x, screen_y))
+                return
+                
+        # Стандартная отрисовка (если нет текстуры или режим выключен)
         # Тело
         pygame.draw.rect(surface, self.color,
                          (screen_x, screen_y, self.rect.width, self.rect.height),
