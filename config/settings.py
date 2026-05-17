@@ -1,78 +1,141 @@
+"""
+Конфигурация игры и настройки.
+
+Этот модуль содержит все константы, настройки и конфигурационные данные игры:
+- Настройки экрана и FPS
+- Параметры физики персонажа
+- Цветовая палитра
+- Конфигурация уровней и викторины
+"""
+
 from pathlib import Path
-from dataclasses import dataclass
-from typing import Tuple
+from dataclasses import dataclass, field
+from typing import Tuple, List, Dict, Any, Optional
 
-BASE_DIR = Path(__file__).parent.parent
-ASSETS_DIR = BASE_DIR / "assets"
-IMAGES_DIR = ASSETS_DIR / "images"
 
-# Экран
+# =============================================================================
+# БАЗОВЫЕ ПУТИ
+# =============================================================================
+
+BASE_DIR: Path = Path(__file__).parent.parent
+ASSETS_DIR: Path = BASE_DIR / "assets"
+IMAGES_DIR: Path = ASSETS_DIR / "images"
+
+
+# =============================================================================
+# НАСТРОЙКИ ЭКРАНА
+# =============================================================================
+
 SCREEN_WIDTH: int = 1920
 SCREEN_HEIGHT: int = 1080
 FPS: int = 60
 
-#Относительные размеры
-MAIN_CENTRE: Tuple[int,int] = (SCREEN_WIDTH//2, SCREEN_HEIGHT//2)
-BUTTON_WIDTH: int=600
-BUTTON_HEIGHT: int=100
+# Вычисляемые значения экрана
+MAIN_CENTER: Tuple[int, int] = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
 
-BUTTON_CENTRE_COORD: Tuple[int,int]=(MAIN_CENTRE[0]-(BUTTON_WIDTH//2),MAIN_CENTRE[1]-(BUTTON_HEIGHT//2))
 
-PLAYER_SIZE: Tuple[int,int] = (512, 512)
-HITBOX_SIZE: Tuple[int,int] = (170, 400)
+# =============================================================================
+# НАСТРОЙКИ UI КНОПОК
+# =============================================================================
 
-#смещение анимации персонажа по вертикали
-ANIM_OFFSET: int = -58
+BUTTON_WIDTH: int = 600
+BUTTON_HEIGHT: int = 100
+BUTTON_CENTER_COORD: Tuple[int, int] = (
+    MAIN_CENTER[0] - (BUTTON_WIDTH // 2),
+    MAIN_CENTER[1] - (BUTTON_HEIGHT // 2)
+)
 
-# Настройки тени персонажа
+
+# =============================================================================
+# ПАРАМЕТРЫ ПЕРСОНАЖА
+# =============================================================================
+
+# Размеры
+PLAYER_SIZE: Tuple[int, int] = (512, 512)
+HITBOX_SIZE: Tuple[int, int] = (170, 400)
+
+# Анимация
+ANIM_OFFSET: int = -58  # Смещение анимации по вертикали
+
+# Тень персонажа
 SHADOW_BASE_WIDTH: int = 100          # Базовая ширина тени
-SHADOW_MIN_WIDTH: int = 20           # Минимальная ширина тени
-SHADOW_HEIGHT: int = 17             # Высота тени
-SHADOW_SCALE_FACTOR: float = 3     # Коэффициент уменьшения от скорости прыжка
-SHADOW_Y_OFFSET: int = -11
+SHADOW_MIN_WIDTH: int = 20            # Минимальная ширина тени
+SHADOW_HEIGHT: int = 17               # Высота тени
+SHADOW_SCALE_FACTOR: float = 3.0      # Коэффициент уменьшения от скорости прыжка
+SHADOW_Y_OFFSET: int = -11            # Смещение тени по Y
 
 # Физика
 GRAVITY: float = 0.6
-JUMP_FORCE: float = -16
-GROUND_Y: int = SCREEN_HEIGHT-200
+JUMP_FORCE: float = -16.0
+GROUND_Y: int = SCREEN_HEIGHT - 200
 
 
-# Камера
+# =============================================================================
+# НАСТРОЙКИ КАМЕРЫ
+# =============================================================================
+
 CAMERA_OFFSET_RATIO: float = 1/3
-PARALLAX_SPEED: float = 1
+PARALLAX_SPEED: float = 1.0
 
-# InfoPoint
+
+# =============================================================================
+# НАСТРОЙКИ ИНФО-ТОЧЕК
+# =============================================================================
+
 INFOPOINT_TRIGGER_RADIUS: int = 30
 INFOPOINT_SCREEN_Y: int = 120
 
 
+# =============================================================================
+# ЦВЕТОВАЯ ПАЛИТРА
+# =============================================================================
+
 @dataclass(frozen=True)
 class Colors:
-    """Цветовая палитра игры."""
+    """Цветовая палитра игры в формате RGB/RGBA."""
+    
+    # Основные цвета
     WHITE: Tuple[int, int, int] = (255, 255, 255)
     BLACK: Tuple[int, int, int] = (0, 0, 0)
     GRAY: Tuple[int, int, int] = (128, 128, 128)
+    
+    # Синие оттенки
     DARK_BLUE: Tuple[int, int, int] = (44, 62, 80)
     BLUE: Tuple[int, int, int] = (52, 152, 219)
     BLUE_HOVER: Tuple[int, int, int] = (41, 128, 185)
+    SKY_BLUE: Tuple[int, int, int] = (135, 206, 235)
+    
+    # Зелёные оттенки
     GREEN: Tuple[int, int, int] = (46, 204, 113)
+    
+    # Оранжевые оттенки
     ORANGE: Tuple[int, int, int] = (230, 126, 34)
     ORANGE_HOVER: Tuple[int, int, int] = (211, 84, 0)
+    
+    # Фиолетовые оттенки
     PURPLE: Tuple[int, int, int] = (155, 89, 182)
     PURPLE_HOVER: Tuple[int, int, int] = (142, 68, 173)
+    
+    # Красные оттенки
     RED: Tuple[int, int, int] = (231, 76, 60)
     RED_HOVER: Tuple[int, int, int] = (192, 57, 43)
+    
+    # Специальные цвета
     BEIGE: Tuple[int, int, int] = (245, 245, 220)
-    SKY_BLUE: Tuple[int, int, int] = (135, 206, 235)
     TRANSPARENT_OVERLAY: Tuple[int, int, int, int] = (0, 0, 0, 180)
     SHADOW: Tuple[int, int, int, int] = (0, 0, 0, 50)
     SKIN: Tuple[int, int, int] = (255, 220, 180)
     GOLD: Tuple[int, int, int] = (255, 215, 0)
 
 
+# =============================================================================
+# КОНФИГУРАЦИЯ ВИКТОРИНЫ
+# =============================================================================
+
 @dataclass(frozen=True)
 class QuizConfig:
-    """Настройки викторины."""
+    """Настройки UI викторины."""
+    
     BUTTON_WIDTH: int = 400
     BUTTON_HEIGHT: int = 60
     BUTTON_SPACING: int = 20
@@ -84,7 +147,7 @@ class QuizConfig:
 
 
 # Вопросы викторины
-QUIZ_QUESTIONS = [
+QUIZ_QUESTIONS: List[Dict[str, Any]] = [
     {
         "q": "Что образует основу пелликулы?",
         "img": "assets/images/pellicle1.jpg",
@@ -105,8 +168,29 @@ QUIZ_QUESTIONS = [
     }
 ]
 
-# Конфигурация уровней
-LEVEL_CONFIGS = {
+
+# =============================================================================
+# КОНФИГУРАЦИЯ УРОВНЕЙ
+# =============================================================================
+
+@dataclass
+class InfoPointData:
+    """Структура данных информационной точки."""
+    x: int
+    text: str
+    img: Optional[str] = None
+
+
+@dataclass
+class LevelConfig:
+    """Конфигурация уровня."""
+    title: str
+    width: int
+    info_points: List[Dict[str, Any]] = field(default_factory=list)
+    quiz_triggers: List[int] = field(default_factory=list)
+
+
+LEVEL_CONFIGS: Dict[str, Dict[str, Any]] = {
     "pellicle": {
         "title": "Пелликула",
         "width": 4000,

@@ -1,6 +1,5 @@
-from .base_scene import BaseScene
-from .menu_scene import MenuScene
-from .level_scene import LevelScene
-from .authors_scene import AuthorsScene
+"""Модуль сцен игры."""
 
-__all__ = ["BaseScene", "MenuScene", "LevelScene","AuthorsScene"]
+from .base_scene import BaseScene
+
+__all__ = ["BaseScene"]
