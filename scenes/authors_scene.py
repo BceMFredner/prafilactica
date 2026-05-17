@@ -1,7 +1,8 @@
 import pygame
+from typing import List
 from scenes.base_scene import BaseScene
 from ui.button import Button
-from config.settings import Colors, MAIN_CENTRE, SCREEN_WIDTH, SCREEN_HEIGHT
+from config.settings import Colors, MAIN_CENTER, SCREEN_WIDTH, SCREEN_HEIGHT
 
 
 class AuthorsScene(BaseScene):
@@ -39,8 +40,8 @@ class AuthorsScene(BaseScene):
 
         # Кнопка назад
         self.btn_back = Button(
-            x=MAIN_CENTRE[0]-200,
-            y=MAIN_CENTRE[1]+300,
+            x=MAIN_CENTER[0]-200,
+            y=MAIN_CENTER[1]+300,
             width=400,
             height=100,
             text="Назад в меню",
@@ -49,26 +50,27 @@ class AuthorsScene(BaseScene):
         )
 
     def draw(self) -> None:
-        # Отрисовка фона со смещением (добавлено +150 для смещения вправо)
+        """Отрисовка сцены авторов."""
+        # Отрисовка фона со смещением
         self.screen.blit(self.bg_image, (-self.bg_x - 90, -self.bg_y))
 
         # Заголовок
         title = self.title_font.render("АВТОРЫ ПРОЕКТА", True, (44, 62, 80))
-        title_rect = title.get_rect(center=(MAIN_CENTRE[0], MAIN_CENTRE[1]-460))
+        title_rect = title.get_rect(center=(MAIN_CENTER[0], MAIN_CENTER[1]-460))
         self.screen.blit(title, title_rect)
 
         # Подчёркивание
-        pygame.draw.line(self.screen, (52, 152, 219), (MAIN_CENTRE[0]-500, MAIN_CENTRE[1]-400), (MAIN_CENTRE[0]+500, MAIN_CENTRE[1]-400), 3)
+        pygame.draw.line(self.screen, (52, 152, 219), (MAIN_CENTER[0]-500, MAIN_CENTER[1]-400), (MAIN_CENTER[0]+500, MAIN_CENTER[1]-400), 3)
 
         # 📐 ОТРИСОВКА С ОДИНАКОВЫМ ИНТЕРВАЛОМ
-        start_y = MAIN_CENTRE[1] - 350  # Начальная точка по Y
+        start_y = MAIN_CENTER[1] - 350  # Начальная точка по Y
         vertical_gap = 45               # 🔑 ФИКСИРОВАННЫЙ ОТСТУП между строками (в пикселях)
 
         current_y = start_y
         for text, font, color in self.authors_items:
             surf = font.render(text, True, color)
             # Размещаем: центр по X, верхняя граница по current_y
-            rect = surf.get_rect(centerx=MAIN_CENTRE[0], top=current_y)
+            rect = surf.get_rect(centerx=MAIN_CENTER[0], top=current_y)
             self.screen.blit(surf, rect)
 
             # Сдвигаем Y ровно на высоту текста + фиксированный отступ
@@ -77,13 +79,14 @@ class AuthorsScene(BaseScene):
         # Кнопка назад
         self.btn_back.draw(self.screen)
 
-    def handle_events(self, events):
+    def handle_events(self, events: List[pygame.event]) -> None:
+        """Обработка событий сцены авторов."""
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if self.btn_back.is_clicked(event):
                     self.game.switch_scene("menu")
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         """Обновление параллакса фона."""
         mouse_x, mouse_y = pygame.mouse.get_pos()
 

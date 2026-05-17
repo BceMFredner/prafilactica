@@ -2,7 +2,7 @@ import pygame
 from typing import List
 from scenes.base_scene import BaseScene
 from ui.button import Button
-from config.settings import Colors, BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_CENTRE_COORD, MAIN_CENTRE, SCREEN_WIDTH, SCREEN_HEIGHT
+from config.settings import Colors, BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_CENTER_COORD, MAIN_CENTER, SCREEN_WIDTH, SCREEN_HEIGHT
 
 class MenuScene(BaseScene):
     """Сцена главного меню."""
@@ -24,18 +24,18 @@ class MenuScene(BaseScene):
     def _create_buttons(self) -> None:
         """Создание кнопок меню."""
         self.buttons = {
-            "pellicle": Button(BUTTON_CENTRE_COORD[0]-350, BUTTON_CENTRE_COORD[1]-310, BUTTON_WIDTH, BUTTON_HEIGHT, "Пелликула", Colors.BLUE, Colors.BLUE_HOVER),
-            "plaque": Button(BUTTON_CENTRE_COORD[0]-350, BUTTON_CENTRE_COORD[1]-150, BUTTON_WIDTH, BUTTON_HEIGHT, "Налет", Colors.BLUE, Colors.BLUE_HOVER),
-            "biofilm": Button(BUTTON_CENTRE_COORD[0]-350, BUTTON_CENTRE_COORD[1]+10, BUTTON_WIDTH, BUTTON_HEIGHT, "Бляшка", Colors.BLUE, Colors.BLUE_HOVER),
-            "supragingival": Button(BUTTON_CENTRE_COORD[0]+350, BUTTON_CENTRE_COORD[1]-270, BUTTON_WIDTH, BUTTON_HEIGHT, "Наддесневой камень",
+            "pellicle": Button(BUTTON_CENTER_COORD[0]-350, BUTTON_CENTER_COORD[1]-310, BUTTON_WIDTH, BUTTON_HEIGHT, "Пелликула", Colors.BLUE, Colors.BLUE_HOVER),
+            "plaque": Button(BUTTON_CENTER_COORD[0]-350, BUTTON_CENTER_COORD[1]-150, BUTTON_WIDTH, BUTTON_HEIGHT, "Налет", Colors.BLUE, Colors.BLUE_HOVER),
+            "biofilm": Button(BUTTON_CENTER_COORD[0]-350, BUTTON_CENTER_COORD[1]+10, BUTTON_WIDTH, BUTTON_HEIGHT, "Бляшка", Colors.BLUE, Colors.BLUE_HOVER),
+            "supragingival": Button(BUTTON_CENTER_COORD[0]+350, BUTTON_CENTER_COORD[1]-270, BUTTON_WIDTH, BUTTON_HEIGHT, "Наддесневой камень",
                                     Colors.PURPLE, Colors.PURPLE_HOVER),
-            "subgingival": Button(BUTTON_CENTRE_COORD[0]+350, BUTTON_CENTRE_COORD[1]-70, BUTTON_WIDTH, BUTTON_HEIGHT, "Поддесневой камень",
+            "subgingival": Button(BUTTON_CENTER_COORD[0]+350, BUTTON_CENTER_COORD[1]-70, BUTTON_WIDTH, BUTTON_HEIGHT, "Поддесневой камень",
                                   Colors.PURPLE, Colors.PURPLE_HOVER),
-            "authors":Button(BUTTON_CENTRE_COORD[0], BUTTON_CENTRE_COORD[1]+340, BUTTON_WIDTH, BUTTON_HEIGHT, "Авторы",
+            "authors": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+300, BUTTON_WIDTH, BUTTON_HEIGHT, "Авторы",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
-            "quiz": Button(BUTTON_CENTRE_COORD[0], BUTTON_CENTRE_COORD[1]+230, BUTTON_WIDTH, BUTTON_HEIGHT, "Квиз",
+            "quiz": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+190, BUTTON_WIDTH, BUTTON_HEIGHT, "Квиз",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
-            "exit": Button(BUTTON_CENTRE_COORD[0], BUTTON_CENTRE_COORD[1]+450, BUTTON_WIDTH, BUTTON_HEIGHT, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
+            "exit": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+410, BUTTON_WIDTH, BUTTON_HEIGHT, "ВЫХОД", Colors.RED, Colors.RED_HOVER),
         }
 
     def _create_titles(self) -> None:
@@ -53,11 +53,11 @@ class MenuScene(BaseScene):
                         self.game.running = False
                     elif key == "quiz":
                         self.game.switch_scene("level", level_name="quiz")
-                    elif key == "authors":  # 👈 Исправлено: проверяем ключ словаря
+                    elif key == "authors":
                         self.game.switch_scene("authors")
                     else:
                         self.game.switch_scene("level", level_name=key)
-                    return  # Выходим после обработки одного клика
+                    return
 
     def update(self, dt: float) -> None:
         """Обновление параллакса фона."""
@@ -78,13 +78,14 @@ class MenuScene(BaseScene):
         self.bg_y = max(-max_offset_y, min(max_offset_y, offset_y))
 
     def draw(self) -> None:
-        # Отрисовка фона со смещением (добавлено +150 для смещения вправо)
+        """Отрисовка главного меню."""
+        # Отрисовка фона со смещением
         self.screen.blit(self.bg_image, (-self.bg_x - 90, -self.bg_y))
 
         # Заголовки
-        self.screen.blit(self.non_mineralized_title, (MAIN_CENTRE[0]-600,MAIN_CENTRE[1]-480))
-        self.screen.blit(self.mineralized_title, (MAIN_CENTRE[0]+100,MAIN_CENTRE[1]-480))
-        pygame.draw.line(self.screen, Colors.GRAY, (MAIN_CENTRE[0],MAIN_CENTRE[1]-400), (MAIN_CENTRE[0],MAIN_CENTRE[1]+100), 2)
+        self.screen.blit(self.non_mineralized_title, (MAIN_CENTER[0]-600, MAIN_CENTER[1]-480))
+        self.screen.blit(self.mineralized_title, (MAIN_CENTER[0]+100, MAIN_CENTER[1]-480))
+        pygame.draw.line(self.screen, Colors.GRAY, (MAIN_CENTER[0], MAIN_CENTER[1]-400), (MAIN_CENTER[0], MAIN_CENTER[1]+100), 2)
 
         # Кнопки
         for btn in self.buttons.values():
