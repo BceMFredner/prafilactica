@@ -16,32 +16,29 @@ class AuthorsScene(BaseScene):
             self.bg_image = None
 
         # Заголовок
-        self.title_font = pygame.font.Font(None, 64)
-        self.text_font = pygame.font.Font(None, 36)
-        self.small_font = pygame.font.Font(None, 28)
+        self.title_font = pygame.font.Font(None, 128)
+        self.text_font = pygame.font.Font(None, 72)
+        self.small_font = pygame.font.Font(None, 60)
 
         # Текст авторов (МЕНЯЙТЕ ЗДЕСЬ ИМЕНА!)
         self.authors_text = [
             "РАЗРАБОТЧИКИ ПРОЕКТА:",
             "",
-            "• Иванов Иван - программист",
-            "• Петрова Мария - дизайнер",
-            "• Сидоров Алексей - контент",
+            "• Шеремет Анна ОС-207 ",
+            "• Глушкова Лада ОС-207 ",
             "",
             "Научный руководитель:",
-            "• Смирнова Елена Викторовна",
+            "• Хелашвили Елизавета Зурабовна",
             "",
-            "Консультант:",
-            "• Козлов Дмитрий Петрович",
         ]
 
         # Кнопка назад
         self.btn_back = Button(
-            x=350,
-            y=600,
-            width=300,
-            height=60,
-            text="← Назад в меню",
+            x=MAIN_CENTRE[0]-200,
+            y=MAIN_CENTRE[1]+300,
+            width=400,
+            height=100,
+            text="Назад в меню",
             color=(52, 152, 219),
             hover_color=(41, 128, 185)
         )
@@ -52,11 +49,11 @@ class AuthorsScene(BaseScene):
 
         # Заголовок
         title = self.title_font.render("АВТОРЫ ПРОЕКТА", True, (255, 255, 255))
-        title_rect = title.get_rect(center=(500, 80))
+        title_rect = title.get_rect(MAIN_CENTRE[0],MAIN_CENTRE[1]-460)
         self.screen.blit(title, title_rect)
 
         # Подчёркивание
-        pygame.draw.line(self.screen, (52, 152, 219), (200, 130), (800, 130), 3)
+        pygame.draw.line(self.screen, (52, 152, 219), (MAIN_CENTRE[0],MAIN_CENTRE[1]-430), (MAIN_CENTRE[0],MAIN_CENTRE[1]-430), 3)
 
         # Текст авторов
         y_offset = 180
@@ -66,7 +63,7 @@ class AuthorsScene(BaseScene):
                 continue
 
             # Разные цвета для разных типов текста
-            if "РАЗРАБОТЧИКИ" in line or "руководитель" in line.lower() or "Консультант" in line:
+            if "РАЗРАБОТЧИКИ" in line or "руководитель" in line.lower() :
                 color = (230, 126, 34)  # Оранжевый для заголовков
                 font = self.text_font
             elif "•" in line:
