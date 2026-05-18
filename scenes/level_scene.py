@@ -6,8 +6,8 @@ from entities.info_point import InfoPoint
 from ui.quiz_manager import QuizManager
 from core.camera import Camera
 from config.settings import (
-    SCREEN_WIDTH, GROUND_Y, Colors, LEVEL_CONFIGS,
-    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, SCREEN_HEIGHT, PLAYER_SIZE
+    VIRTUAL_WIDTH, GROUND_Y, Colors, LEVEL_CONFIGS,
+    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, VIRTUAL_HEIGHT, PLAYER_SIZE
 )
 from utils.resources import ResourceManager
 
@@ -98,7 +98,7 @@ class LevelScene(BaseScene):
         self.character.set_texture_mode(True)
 
         # Камера
-        self.camera = Camera(SCREEN_WIDTH, self.level_width, CAMERA_OFFSET_RATIO)
+        self.camera = Camera(VIRTUAL_WIDTH, self.level_width, CAMERA_OFFSET_RATIO)
 
         # Информационные точки
         self.info_points = [
@@ -116,7 +116,7 @@ class LevelScene(BaseScene):
     def _load_background(self) -> None:
         """Загрузка и подготовка фонового изображения."""
         # Путь указывается относительно IMAGES_DIR (assets/images/)
-        self.bg_image = ResourceManager.load_image("background.png", height=SCREEN_HEIGHT)
+        self.bg_image = ResourceManager.load_image("background.png", height=VIRTUAL_HEIGHT)
         if self.bg_image:
             self.bg_width = self.bg_image.get_width()
 
@@ -139,7 +139,9 @@ class LevelScene(BaseScene):
 
             # Обработка викторины
             if self._is_quiz_active() and event.type == pygame.MOUSEBUTTONDOWN:
-                if self.quiz.handle_click(event.pos):
+                # Преобразуем позицию клика в виртуальные координаты
+                virtual_pos = self.game.get_virtual_mouse_pos()
+                if self.quiz.handle_click(virtual_pos):
                     if not self.quiz.next_question():
                         self.game.switch_scene("menu")
 
@@ -210,7 +212,7 @@ class LevelScene(BaseScene):
 
             # Рисуем фон циклично: сначала заполняем всю ширину экрана
             x = bg_offset
-            while x < SCREEN_WIDTH:
+            while x < VIRTUAL_WIDTH:
                 self.screen.blit(self.bg_image, (x, 0))
                 x += self.bg_width
 
@@ -257,7 +259,7 @@ class LevelScene(BaseScene):
             ground_y = GROUND_Y
             pygame.draw.line(self.screen, Colors.BLUE,
                              (0, ground_y),
-                             (SCREEN_WIDTH, ground_y), 3)
+                             (VIRTUAL_WIDTH, ground_y), 3)
 
             # Подпись для пола
             font = pygame.font.Font(None, 24)
@@ -278,13 +280,13 @@ class LevelScene(BaseScene):
         if self.character:
             progress = self.character.x / self.level_width * 100
             pygame.draw.rect(self.screen, Colors.DARK_BLUE,
-                             (SCREEN_WIDTH // 2 - 100, 10, 200, 20))
+                             (VIRTUAL_WIDTH // 2 - 100, 10, 200, 20))
             pygame.draw.rect(self.screen, Colors.GREEN,
-                             (SCREEN_WIDTH // 2 - 100, 10, 200 * progress / 100, 20))
+                             (VIRTUAL_WIDTH // 2 - 100, 10, 200 * progress / 100, 20))
             # Индикатор дебаг режима
         debug_text = font.render("DEBUG: ON" if self.debug_mode else "DEBUG: OFF",
                                  True, Colors.RED if self.debug_mode else Colors.GRAY)
-        self.screen.blit(debug_text, (SCREEN_WIDTH - 150, 10))
+        self.screen.blit(debug_text, (VIRTUAL_WIDTH - 150, 10))
 
     def _is_quiz_active(self) -> bool:
         """Проверка активности викторины."""
