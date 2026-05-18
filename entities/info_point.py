@@ -2,7 +2,7 @@ import pygame
 import os
 from pathlib import Path
 from config.settings import (
-    INFOPOINT_TRIGGER_RADIUS, INFOPOINT_SCREEN_Y,
+    INFOPOINT_TRIGGER_RADIUS, INFOPOINT_SCREEN_Y, LETTER_IN_ROW,
     Colors
 )
 from utils.resources import ResourceManager
@@ -74,6 +74,7 @@ class InfoPoint:
                                        INFOPOINT_TRIGGER_RADIUS * 2, 40)
             pygame.draw.rect(surface, Colors.BLUE, trigger_rect, 2)
 
+
     def draw(self, surface: pygame.Surface, offset_x: int, debug_mode: bool = False) -> None:
         """Отрисовка информационного окна."""
         if not self.activated:
@@ -96,9 +97,31 @@ class InfoPoint:
             surface.blit(self.image, (img_x, screen_y + y_offset))
             y_offset += self.IMG_HEIGHT + 20
 
-        # Текст
         font = pygame.font.Font(None, self.FONT_SIZE)
-        for line in self.text.split('\n'):
+
+        result_lines = []
+
+        # Разбиваем по явным переносам \n
+        for paragraph in self.text.split('\n'):
+            words = paragraph.split()
+
+            # Пустой параграф (был \n) → добавляем пустую строку
+            if not words:
+                result_lines.append('')
+                continue
+
+            # Собираем строки внутри параграфа
+            current = words[0]
+            for word in words[1:]:
+                if len(current) + 1 + len(word) <= LETTER_IN_ROW:
+                    current += ' ' + word
+                else:
+                    result_lines.append(current)
+                    current = word
+            result_lines.append(current)
+
+        # Отрисовка
+        for line in result_lines:
             text_surface = font.render(line, True, Colors.BLACK)
             text_x = screen_x + (self.rect_width // 2) - (text_surface.get_width() // 2)
             surface.blit(text_surface, (text_x, screen_y + y_offset))

@@ -84,6 +84,7 @@ PARALLAX_SPEED: float = 1.0
 
 INFOPOINT_TRIGGER_RADIUS: int = 30
 INFOPOINT_SCREEN_Y: int = 120
+LETTER_IN_ROW: int = 30
 
 
 # =============================================================================
