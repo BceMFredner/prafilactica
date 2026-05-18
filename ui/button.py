@@ -36,7 +36,12 @@ class Button:
     def draw(self, surface: pygame.Surface) -> None:
         """Отрисовка кнопки."""
         mouse_pos = self._get_mouse_pos()
-        self.current_color = self.hover_color if self.rect.collidepoint(mouse_pos) else self.color
+
+        # Если кнопка неактивна (enabled=False), всегда используем обычный цвет
+        if hasattr(self, 'enabled') and not self.enabled:
+            self.current_color = self.color
+        else:
+            self.current_color = self.hover_color if self.rect.collidepoint(mouse_pos) else self.color
 
         pygame.draw.rect(surface, self.current_color, self.rect, border_radius=self.border_radius)
         pygame.draw.rect(surface, Colors.WHITE, self.rect, 2, border_radius=self.border_radius)

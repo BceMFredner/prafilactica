@@ -41,11 +41,16 @@ class Game:
         self.virtual_width: int = VIRTUAL_WIDTH
         self.virtual_height: int = VIRTUAL_HEIGHT
 
+        # Загружаем сохраненные настройки пользователя
+        from config.storage import SettingsStorage
+        self.storage = SettingsStorage()
+        saved_settings = self.storage.load()
+
         # Настройки (могут быть изменены в сцене настроек)
-        self.fullscreen_enabled: bool = FULLSCREEN
-        self.resolution_index: int = 0
-        self.music_volume: float = 0.7
-        self.voice_volume: float = 0.7
+        self.fullscreen_enabled: bool = saved_settings.get("fullscreen_enabled", FULLSCREEN)
+        self.resolution_index: int = saved_settings.get("resolution_index", 0)
+        self.music_volume: float = saved_settings.get("music_volume", 0.7)
+        self.voice_volume: float = saved_settings.get("voice_volume", 0.7)
 
         # Создаем виртуальную поверхность для рендеринга
         self.virtual_screen = pygame.Surface((self.virtual_width, self.virtual_height))

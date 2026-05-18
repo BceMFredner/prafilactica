@@ -8,6 +8,7 @@
 - Настройка громкости голоса
 - Кнопка "Авторы"
 - Кнопка "Назад в меню"
+- Кнопка "Принять изменения" с подтверждением
 """
 
 import pygame
@@ -15,7 +16,7 @@ from typing import List, Dict, Any, Optional
 from scenes.base_scene import BaseScene
 from ui.button import Button
 from config.settings import Colors, MAIN_CENTER, VIRTUAL_WIDTH, VIRTUAL_HEIGHT
-
+from config.storage import SettingsStorage
 
 class SettingsScene(BaseScene):
     """Сцена настроек игры."""
@@ -27,7 +28,9 @@ class SettingsScene(BaseScene):
         (2560, 1440),
         (3840, 2160),
     ]
-    
+
+    CONFIRMATION_TIMEOUT: int = 10000  # 10 секунд в миллисекундах
+
     def __init__(self, game):
         super().__init__(game)
         
@@ -48,15 +51,33 @@ class SettingsScene(BaseScene):
         self.title_font = pygame.font.Font(None, 100)
         self.text_font = pygame.font.Font(None, 60)
         self.small_font = pygame.font.Font(None, 48)
+
+        # Хранилище настроек
+        self.storage = SettingsStorage()
+
+        # Сохраняем исходные настройки для сравнения
+        self.original_settings = self._load_original_settings()
         
         # Получаем текущие настройки из game
         self.current_fullscreen = getattr(game, 'fullscreen_enabled', True)
         self.current_resolution_idx = getattr(game, 'resolution_index', 0)
         self.music_volume = getattr(game, 'music_volume', 0.7)
         self.voice_volume = getattr(game, 'voice_volume', 0.7)
+
+        # Флаг наличия изменений
+        self.has_changes = False
+
+        # Состояние подтверждения
+        self.show_confirmation = False
+        self.confirmation_start_time = 0
+        self.pending_settings = {}
         
         # Создаем кнопки и элементы UI
         self._create_ui_elements()
+
+    def _load_original_settings(self) -> Dict[str, Any]:
+        """Загрузка оригинальных настроек из хранилища."""
+        return self.storage.load()
     
     def _create_ui_elements(self) -> None:
         """Создание всех UI элементов настроек."""
@@ -123,6 +144,19 @@ class SettingsScene(BaseScene):
             hover_color=(200, 170, 0),
             font_size=50
         )
+
+        # Кнопка принять изменения (изначально неактивная)
+        self.btn_apply = Button(
+            x=MAIN_CENTER[0] - 300,
+            y=MAIN_CENTER[1] + 250,
+            width=600,
+            height=80,
+            text="Принять изменения",
+            color=Colors.GRAY,  # Серый пока не активна
+            hover_color=Colors.GRAY,  # Не реагирует на ховер когда неактивна
+            font_size=50
+        )
+        self.btn_apply.enabled = False  # Флаг активности кнопки
         
         # Кнопка назад
         self.btn_back = Button(
@@ -139,6 +173,7 @@ class SettingsScene(BaseScene):
         # Устанавливаем ссылку на игру для всех кнопок
         for btn in [self.btn_fullscreen, self.btn_resolution, self.btn_authors, self.btn_back]:
             btn.set_game(self.game)
+        self.btn_apply.set_game(self.game)
     
     def _get_fullscreen_text(self) -> str:
         """Получить текст кнопки полноэкранного режима."""
@@ -151,67 +186,231 @@ class SettingsScene(BaseScene):
             return "Разрешение: Авто (полный экран)"
         res = self.RESOLUTIONS_16_9[self.current_resolution_idx]
         return f"Разрешение: {res[0]}x{res[1]}"
+
+    def _check_changes(self) -> None:
+        """Проверка наличия изменений в настройках."""
+        # Сравниваем текущие настройки с оригинальными
+        changes = {
+            "fullscreen_enabled": self.current_fullscreen != self.original_settings.get("fullscreen_enabled", True),
+            "resolution_index": self.current_resolution_idx != self.original_settings.get("resolution_index", 0),
+            "music_volume": abs(self.music_volume - self.original_settings.get("music_volume", 0.7)) > 0.01,
+            "voice_volume": abs(self.voice_volume - self.original_settings.get("voice_volume", 0.7)) > 0.01,
+        }
+
+        self.has_changes = any(changes.values())
+
+        # Обновляем состояние кнопки "Принять изменения"
+        if self.has_changes:
+            self.btn_apply.enabled = True
+            self.btn_apply.color = Colors.GREEN
+            self.btn_apply.hover_color = Colors.GREEN
+        else:
+            self.btn_apply.enabled = False
+            self.btn_apply.color = Colors.GRAY
+            self.btn_apply.hover_color = Colors.GRAY
     
     def on_enter(self) -> None:
         """Обновление настроек при входе в сцену."""
+
+        # Перезагружаем оригинальные настройки
+        self.original_settings = self._load_original_settings()
+
         self.current_fullscreen = getattr(self.game, 'fullscreen_enabled', True)
         self.current_resolution_idx = getattr(self.game, 'resolution_index', 0)
         self.music_volume = getattr(self.game, 'music_volume', 0.7)
         self.voice_volume = getattr(self.game, 'voice_volume', 0.7)
         self.slider_music.value = self.music_volume
         self.slider_voice.value = self.voice_volume
+        # Сбрасываем состояния
+        self.show_confirmation = False
+        self.has_changes = False
+        self.pending_settings = {}
+
         self._recreate_ui()
+        self._check_changes()
     
     def _recreate_ui(self) -> None:
         """Пересоздание UI с актуальными значениями."""
         self._create_ui_elements()
+
+    def _show_confirmation_dialog(self) -> None:
+        """Показать диалог подтверждения настроек."""
+        self.show_confirmation = True
+        self.confirmation_start_time = pygame.time.get_ticks()
+
+        # Сохраняем pending настройки
+        self.pending_settings = {
+            "fullscreen_enabled": self.current_fullscreen,
+            "resolution_index": self.current_resolution_idx,
+            "music_volume": self.music_volume,
+            "voice_volume": self.voice_volume,
+        }
+
+    def _apply_settings(self) -> None:
+        """Применение и сохранение настроек."""
+        # Применяем настройки в игре
+        self.game.fullscreen_enabled = self.pending_settings["fullscreen_enabled"]
+        self.game.resolution_index = self.pending_settings["resolution_index"]
+        self.game.music_volume = self.pending_settings["music_volume"]
+        self.game.voice_volume = self.pending_settings["voice_volume"]
+
+        # Применяем настройки громкости музыки
+        self.game.music_manager.set_volume(self.pending_settings["music_volume"])
+
+        # Применяем настройки дисплея
+        self.game._apply_display_settings()
+
+        # Сохраняем настройки в файл
+        self.storage.save(self.pending_settings)
+
+        # Обновляем оригинальные настройки
+        self.original_settings = self.pending_settings.copy()
+
+        # Сбрасываем флаг изменений
+        self.has_changes = False
+        self.btn_apply.enabled = False
+        self.btn_apply.color = Colors.GRAY
+        self.btn_apply.hover_color = Colors.GRAY
+
+        # Скрываем диалог подтверждения
+        self.show_confirmation = False
+        self.pending_settings = {}
+
+    def _confirm_settings(self) -> None:
+        """Подтверждение настроек пользователем (окончательное сохранение)."""
+        # Настройки уже применены, теперь сохраняем их в файл
+        self.storage.save(self.pending_settings)
+
+        # Обновляем оригинальные настройки
+        self.original_settings = self.pending_settings.copy()
+
+        # Сбрасываем флаг изменений
+        self.has_changes = False
+        self.btn_apply.enabled = False
+        self.btn_apply.color = Colors.GRAY
+        self.btn_apply.hover_color = Colors.GRAY
+
+        # Скрываем диалог
+        self.show_confirmation = False
+        self.pending_settings = {}
+
+    def _apply_settings_immediately(self) -> None:
+        """Немедленное применение настроек при изменении (до подтверждения)."""
+        # Применяем настройки в игре сразу при изменении
+        self.game.fullscreen_enabled = self.current_fullscreen
+        self.game.resolution_index = self.current_resolution_idx
+        self.game.music_volume = self.music_volume
+        self.game.voice_volume = self.voice_volume
+
+        # Применяем настройки громкости музыки
+        self.game.music_manager.set_volume(self.music_volume)
+
+        # Применяем настройки дисплея
+        self.game._apply_display_settings()
+
+    def _cancel_settings(self) -> None:
+        """Отмена настроек и возврат к предыдущим."""
+        self.show_confirmation = False
+        self.pending_settings = {}
+
+        # Возвращаем настройки к оригинальным
+        self.current_fullscreen = self.original_settings.get("fullscreen_enabled", True)
+        self.current_resolution_idx = self.original_settings.get("resolution_index", 0)
+        self.music_volume = self.original_settings.get("music_volume", 0.7)
+        self.voice_volume = self.original_settings.get("voice_volume", 0.7)
+
+        # Применяем возврат настроек в игре
+        self.game.fullscreen_enabled = self.current_fullscreen
+        self.game.resolution_index = self.current_resolution_idx
+        self.game.music_volume = self.music_volume
+        self.game.voice_volume = self.voice_volume
+
+        # Применяем настройки громкости музыки
+        self.game.music_manager.set_volume(self.music_volume)
+
+        # Применяем настройки дисплея
+        self.game._apply_display_settings()
+
+        # Обновляем слайдеры
+        self.slider_music.value = self.music_volume
+        self.slider_voice.value = self.voice_volume
+
+        # Пересоздаем UI
+        self._recreate_ui()
+        self._check_changes()
     
     def handle_events(self, events: List[pygame.event]) -> None:
         """Обработка событий сцены настроек."""
         for event in events:
+            # Если показан диалог подтверждения, обрабатываем только его
+            if self.show_confirmation:
+                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    mouse_x, mouse_y = event.pos
+
+                    # Проверяем клик по кнопке "Да"
+                    yes_btn_rect = pygame.Rect(MAIN_CENTER[0] - 250, MAIN_CENTER[1] + 50, 200, 60)
+                    if yes_btn_rect.collidepoint(mouse_x, mouse_y):
+                        self._confirm_settings()
+                        return
+
+                    # Проверяем клик по кнопке "Нет"
+                    no_btn_rect = pygame.Rect(MAIN_CENTER[0] + 50, MAIN_CENTER[1] + 50, 200, 60)
+                    if no_btn_rect.collidepoint(mouse_x, mouse_y):
+                        self._cancel_settings()
+                        return
+
+                # Проверяем истечение времени ожидания
+                current_time = pygame.time.get_ticks()
+                if current_time - self.confirmation_start_time > self.CONFIRMATION_TIMEOUT:
+                    self._cancel_settings()
+
+                continue
+
             # Обработка кликов по кнопкам
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.btn_fullscreen.is_clicked(event):
                     self.current_fullscreen = not self.current_fullscreen
+                    self._apply_settings_immediately()
+                    self._check_changes()
                     self._recreate_ui()
                     return
-                
+
                 if self.btn_resolution.is_clicked(event):
                     if not self.current_fullscreen:
                         self.current_resolution_idx = (self.current_resolution_idx + 1) % len(self.RESOLUTIONS_16_9)
+                        self._apply_settings_immediately()
+                        self._check_changes()
                         self._recreate_ui()
                     return
-                
+
                 if self.btn_authors.is_clicked(event):
                     self.game.switch_scene("authors")
                     return
-                
+
+                if self.btn_apply.is_clicked(event) and self.btn_apply.enabled:
+                    self._show_confirmation_dialog()
+                    return
+
                 if self.btn_back.is_clicked(event):
-                    # Сохраняем настройки в игре
-                    self.game.fullscreen_enabled = self.current_fullscreen
-                    self.game.resolution_index = self.current_resolution_idx
-                    self.game.music_volume = self.music_volume
-                    self.game.voice_volume = self.voice_volume
-                    
-                    # Применяем настройки громкости музыки
-                    self.game.music_manager.set_volume(self.music_volume)
-                    
-                    # Применяем настройки дисплея
-                    self.game._apply_display_settings()
-                    
                     self.game.switch_scene("menu")
                     return
-            
+
             # Обработка слайдеров
             self.slider_music.handle_event(event)
             self.slider_voice.handle_event(event)
-            
-            # Обновляем значения из слайдеров
+
+            # Обновляем значения из слайдеров и проверяем изменения
+            old_music = self.music_volume
+            old_voice = self.voice_volume
             self.music_volume = self.slider_music.value
             self.voice_volume = self.slider_voice.value
+
+            if abs(old_music - self.music_volume) > 0.01 or abs(old_voice - self.voice_volume) > 0.01:
+                self._apply_settings_immediately()
+                self._check_changes()
     
     def update(self, dt: float) -> None:
-        """Обновление параллакса фона."""
+        """Обновление параллакса фона и проверка таймера подтверждения."""
         mouse_x, mouse_y = self.game.get_virtual_mouse_pos()
         
         center_x = VIRTUAL_WIDTH // 2
@@ -229,6 +428,12 @@ class SettingsScene(BaseScene):
         # Обновляем позицию мыши для слайдеров
         self.slider_music.update(mouse_x, mouse_y)
         self.slider_voice.update(mouse_x, mouse_y)
+
+        # Проверяем истечение времени ожидания подтверждения
+        if self.show_confirmation:
+            current_time = pygame.time.get_ticks()
+            if current_time - self.confirmation_start_time > self.CONFIRMATION_TIMEOUT:
+                self._cancel_settings()
     
     def draw(self) -> None:
         """Отрисовка сцены настроек."""
@@ -250,7 +455,59 @@ class SettingsScene(BaseScene):
         self.slider_music.draw(self.screen)
         self.slider_voice.draw(self.screen)
         self.btn_authors.draw(self.screen)
+        self.btn_apply.draw(self.screen)
         self.btn_back.draw(self.screen)
+
+        # Отрисовка диалога подтверждения если активен
+        if self.show_confirmation:
+            self._draw_confirmation_dialog()
+
+    def _draw_confirmation_dialog(self) -> None:
+        """Отрисовка диалога подтверждения настроек."""
+        # Полупрозрачный фон
+        overlay = pygame.Surface((VIRTUAL_WIDTH, VIRTUAL_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        self.screen.blit(overlay, (0, 0))
+
+        # Окно диалога
+        dialog_width = 700
+        dialog_height = 300
+        dialog_x = MAIN_CENTER[0] - dialog_width // 2
+        dialog_y = MAIN_CENTER[1] - dialog_height // 2
+
+        # Рисуем фон окна
+        pygame.draw.rect(self.screen, Colors.DARK_BLUE,
+                        (dialog_x, dialog_y, dialog_width, dialog_height), border_radius=10)
+        pygame.draw.rect(self.screen, Colors.WHITE,
+                        (dialog_x, dialog_y, dialog_width, dialog_height), width=3, border_radius=10)
+
+        # Текст вопроса
+        question_text = self.text_font.render("Применить изменения?", True, Colors.WHITE)
+        question_rect = question_text.get_rect(center=(MAIN_CENTER[0], dialog_y + 60))
+        self.screen.blit(question_text, question_rect)
+
+        # Таймер обратного отсчета
+        current_time = pygame.time.get_ticks()
+        elapsed = current_time - self.confirmation_start_time
+        remaining = max(0, (self.CONFIRMATION_TIMEOUT - elapsed) / 1000)
+
+        timer_text = self.small_font.render(f"Осталось секунд: {remaining:.1f}", True, Colors.ORANGE)
+        timer_rect = timer_text.get_rect(center=(MAIN_CENTER[0], dialog_y + 120))
+        self.screen.blit(timer_text, timer_rect)
+
+        # Кнопка "Да"
+        yes_btn_rect = pygame.Rect(MAIN_CENTER[0] - 250, MAIN_CENTER[1] + 50, 200, 60)
+        pygame.draw.rect(self.screen, Colors.GREEN, yes_btn_rect, border_radius=5)
+        yes_text = self.small_font.render("Да", True, Colors.WHITE)
+        yes_text_rect = yes_text.get_rect(center=yes_btn_rect.center)
+        self.screen.blit(yes_text, yes_text_rect)
+
+        # Кнопка "Нет"
+        no_btn_rect = pygame.Rect(MAIN_CENTER[0] + 50, MAIN_CENTER[1] + 50, 200, 60)
+        pygame.draw.rect(self.screen, Colors.RED, no_btn_rect, border_radius=5)
+        no_text = self.small_font.render("Нет", True, Colors.WHITE)
+        no_text_rect = no_text.get_rect(center=no_btn_rect.center)
+        self.screen.blit(no_text, no_text_rect)
 
 
 class VolumeSlider:

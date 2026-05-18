@@ -72,9 +72,10 @@ class MusicManager:
             track_path = self.DEFAULT_TRACK
             if not Path(track_path).exists():
                 return
-        
-        # Если уже играет тот же трек, не перезапускаем
-        if self.current_track == track_name and pygame.mixer.music.get_busy():
+
+        # Проверяем, играет ли уже этот же трек (по пути к файлу)
+        current_playing_track_path = self.MUSIC_TRACKS.get(self.current_track)
+        if current_playing_track_path == track_path and pygame.mixer.music.get_busy():
             return
         
         try:
