@@ -14,20 +14,20 @@ class MusicManager:
     # Пути к музыкальным файлам для каждой сцены/уровня
     # Вы можете заменить названия файлов на свои собственные .mp3 файлы
     MUSIC_TRACKS: Dict[str, str] = {
-        "menu": "./assets/sounds/menu.mp3",                 # Музыка для главного меню
-        "pellicle": "./assets/sounds/pellicle.mp3",         # Музыка для уровня "Пелликула"
-        "plaque": "./assets/sounds/plaque.mp3",             # Музыка для уровня "Налет"
-        "biofilm": "./assets/sounds/biofilm.mp3",           # Музыка для уровня "Бляшка"
-        "supragingival": "./assets/sounds/supragingival.mp3", # Музыка для уровня "Наддесневой камень"
-        "subgingival": "./assets/sounds/subgingival.mp3",   # Музыка для уровня "Поддесневой камень"
-        "quiz": "./assets/sounds/quiz.mp3",                 # Музыка для викторины
+        "menu": "./assets/sounds/background.mp3",                 # Музыка для главного меню
+        "pellicle": "./assets/sounds/background.mp3",         # Музыка для уровня "Пелликула"
+        "plaque": "./assets/sounds/background.mp3",             # Музыка для уровня "Налет"
+        "biofilm": "./assets/sounds/background.mp3",           # Музыка для уровня "Бляшка"
+        "supragingival": "./assets/sounds/background.mp3", # Музыка для уровня "Наддесневой камень"
+        "subgingival": "./assets/sounds/background.mp3",   # Музыка для уровня "Поддесневой камень"
+        "quiz": "./assets/sounds/background.mp3",                 # Музыка для викторины
         # Настройки и авторы используют ту же музыку, что и меню
-        "settings": "./assets/sounds/menu.mp3",             # Та же музыка, что и в меню
-        "authors": "./assets/sounds/menu.mp3",              # Та же музыка, что и в меню
+        "settings": "./assets/sounds/background.mp3",             # Та же музыка, что и в меню
+        "authors": "./assets/sounds/background.mp3",              # Та же музыка, что и в меню
     }
     
     # Дефолтный трек (используется если файл не найден) - тоже menu.mp3
-    DEFAULT_TRACK: str = "./assets/sounds/menu.mp3"
+    DEFAULT_TRACK: str = "./assets/sounds/background.mp3"
     
     def __init__(self):
         """Инициализация менеджера музыки."""

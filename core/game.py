@@ -50,6 +50,9 @@ class Game:
         # Создаем виртуальную поверхность для рендеринга
         self.virtual_screen = pygame.Surface((self.virtual_width, self.virtual_height))
 
+        # Менеджер музыки
+        self.music_manager = MusicManager()
+
         # Определяем фактическое разрешение окна
         self._apply_display_settings()
 
@@ -58,9 +61,7 @@ class Game:
         # Тайминг
         self.clock = pygame.time.Clock()
         self.running: bool = True
-        
-        # Менеджер музыки
-        self.music_manager = MusicManager()
+
         
         # Сцены
         self.scenes: Dict[str, BaseScene] = {}
