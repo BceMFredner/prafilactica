@@ -265,7 +265,7 @@ class SettingsScene(BaseScene):
         self.game.music_manager.set_volume(self.pending_settings["music_volume"])
 
         # Применяем настройки дисплея (fullscreen/resolution)
-        self.game._apply_display_settings_only()
+        self.game._apply_display_settings(apply_volume=False)
 
         # Создаем кнопки подтверждения с правильными координатами для текущего разрешения
         self._create_confirmation_buttons()
@@ -316,7 +316,7 @@ class SettingsScene(BaseScene):
         self.game.music_manager.set_volume(self.music_volume)
 
         # Применяем настройки дисплея
-        self.game._apply_display_settings_only()
+        self.game._apply_display_settings(apply_volume=False)
 
         # Обновляем слайдеры
         self.slider_music.value = self.music_volume
@@ -451,18 +451,11 @@ class SettingsScene(BaseScene):
 
         # Обновляем кнопки в фоне для ховер эффекта (если диалог не показан)
         if not self.show_confirmation:
-            self.btn_fullscreen.update(mouse_x, mouse_y)
-            self.btn_resolution.update(mouse_x, mouse_y)
-            self.btn_authors.update(mouse_x, mouse_y)
-            self.btn_apply.update(mouse_x, mouse_y)
-            self.btn_back.update(mouse_x, mouse_y)
+            pass  # Вызовы update() удалены, т.к. логика перенесена в draw()
 
         # Обновляем кнопки подтверждения для ховер эффекта
         if self.show_confirmation:
-            if self.btn_confirm_yes:
-                self.btn_confirm_yes.update(mouse_x, mouse_y)
-            if self.btn_confirm_no:
-                self.btn_confirm_no.update(mouse_x, mouse_y)
+            pass  # Вызовы update() удалены, т.к. логика перенесена в draw()
 
         # Проверяем истечение времени ожидания подтверждения
         if self.show_confirmation:
