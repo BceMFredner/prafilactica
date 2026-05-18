@@ -26,12 +26,20 @@ IMAGES_DIR: Path = ASSETS_DIR / "images"
 # НАСТРОЙКИ ЭКРАНА
 # =============================================================================
 
-SCREEN_WIDTH: int = 1920
-SCREEN_HEIGHT: int = 1080
+# Виртуальное разрешение для рендеринга (фиксированное)
+VIRTUAL_WIDTH: int = 1920
+VIRTUAL_HEIGHT: int = 1080
+
+# Разрешение окна (используется только если FULLSCREEN = False)
+SCREEN_WIDTH: int = 1280
+SCREEN_HEIGHT: int = 720
+
+# Полноэкранный режим (имеет приоритет над SCREEN_WIDTH/SCREEN_HEIGHT)
+FULLSCREEN: bool = True
 FPS: int = 60
 
 # Вычисляемые значения экрана
-MAIN_CENTER: Tuple[int, int] = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
+MAIN_CENTER: Tuple[int, int] = (VIRTUAL_WIDTH // 2, VIRTUAL_HEIGHT // 2)
 
 
 # =============================================================================
@@ -67,7 +75,7 @@ SHADOW_Y_OFFSET: int = -11            # Смещение тени по Y
 # Физика
 GRAVITY: float = 0.6
 JUMP_FORCE: float = -16.0
-GROUND_Y: int = SCREEN_HEIGHT - 200
+GROUND_Y: int = VIRTUAL_HEIGHT - 200
 
 
 # =============================================================================

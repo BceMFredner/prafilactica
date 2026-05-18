@@ -11,7 +11,7 @@
 import pygame
 from typing import Dict, Optional, Any
 
-from config.settings import FPS
+from config.settings import FPS, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT, FULLSCREEN
 from scenes.base_scene import BaseScene
 from scenes.menu_scene import MenuScene
 from scenes.level_scene import LevelScene
@@ -21,9 +21,10 @@ from scenes.authors_scene import AuthorsScene
 class Game:
     """
     Основной класс игры, управляющий циклом и сценами.
-    
+
     Attributes:
-        screen: Поверхность для отрисовки
+        screen: Поверхность для отрисовки (фактическое разрешение окна)
+        virtual_screen: Виртуальная поверхность для рендеринга (1920x1080)
         clock: Объект для контроля FPS
         running: Флаг активного состояния игры
         scenes: Словарь зарегистрированных сцен
@@ -33,13 +34,29 @@ class Game:
     def __init__(self) -> None:
         """Инициализация игры."""
         pygame.init()
-        
-        # Инициализация экрана
-        self.screen_width: int = 1920
-        self.screen_height: int = 1080
-        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+
+        # Виртуальное разрешение для рендеринга (фиксированное 1920x1080)
+        self.virtual_width: int = VIRTUAL_WIDTH
+        self.virtual_height: int = VIRTUAL_HEIGHT
+
+        # Создаем виртуальную поверхность для рендеринга
+        self.virtual_screen = pygame.Surface((self.virtual_width, self.virtual_height))
+
+        # Определяем фактическое разрешение окна
+        if FULLSCREEN:
+            # Полноэкранный режим - используем нативное разрешение монитора
+            info = pygame.display.Info()
+            self.screen_width: int = info.current_w
+            self.screen_height: int = info.current_h
+            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height), pygame.FULLSCREEN)
+        else:
+            # Оконный режим - используем настройки из settings.py
+            self.screen_width: int = SCREEN_WIDTH
+            self.screen_height: int = SCREEN_HEIGHT
+            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+
         pygame.display.set_caption("Стоматологические отложения")
-        
+
         # Тайминг
         self.clock = pygame.time.Clock()
         self.running: bool = True
@@ -112,7 +129,11 @@ class Game:
                 self.current_scene.handle_events(events)
                 self.current_scene.update(dt)
                 self.current_scene.draw()
-            
+
+            # Масштабирование виртуального экрана на реальное разрешение
+            scaled_surface = pygame.transform.scale(self.virtual_screen, (self.screen_width, self.screen_height))
+            self.screen.blit(scaled_surface, (0, 0))
+
             # Обновление экрана
             pygame.display.flip()
         
@@ -122,3 +143,18 @@ class Game:
     def delta_time(self) -> float:
         """Получить время последнего кадра в секундах."""
         return self.clock.get_time() / 1000.0
+
+    def get_virtual_mouse_pos(self) -> tuple[int, int]:
+        """
+        Получить позицию мыши в виртуальных координатах (1920x1080).
+
+        Returns:
+            Кортеж (x, y) координат мыши в виртуальном разрешении
+        """
+        real_x, real_y = pygame.mouse.get_pos()
+
+        # Масштабируем координаты из реального разрешения в виртуальное
+        virtual_x = int(real_x * self.virtual_width / self.screen_width)
+        virtual_y = int(real_y * self.virtual_height / self.screen_height)
+
+        return (virtual_x, virtual_y)

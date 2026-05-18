@@ -1,5 +1,5 @@
 import pygame
-from typing import Tuple
+from typing import Tuple, Optional
 from config.settings import Colors
 
 
@@ -21,10 +21,21 @@ class Button:
         self.current_color = color
         self.font = pygame.font.Font(None, font_size)
         self.border_radius = 10
+        self.game = None  # Ссылка на объект игры для масштабирования мыши
+
+    def set_game(self, game) -> None:
+        """Установить ссылку на игру для корректной работы мыши."""
+        self.game = game
+
+    def _get_mouse_pos(self) -> Tuple[int, int]:
+        """Получить позицию мыши в виртуальных координатах."""
+        if self.game:
+            return self.game.get_virtual_mouse_pos()
+        return pygame.mouse.get_pos()
 
     def draw(self, surface: pygame.Surface) -> None:
         """Отрисовка кнопки."""
-        mouse_pos = pygame.mouse.get_pos()
+        mouse_pos = self._get_mouse_pos()
         self.current_color = self.hover_color if self.rect.collidepoint(mouse_pos) else self.color
 
         pygame.draw.rect(surface, self.current_color, self.rect, border_radius=self.border_radius)
@@ -36,10 +47,16 @@ class Button:
 
     def is_clicked(self, event: pygame.event) -> bool:
         """Проверка клика по кнопке."""
-        return (event.type == pygame.MOUSEBUTTONDOWN and
-                event.button == 1 and
-                self.rect.collidepoint(event.pos))
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
+            return False
+
+        # Для кликов используем event.pos, но масштабируем его если есть game
+        if self.game and hasattr(event, 'pos'):
+            virtual_pos = self.game.get_virtual_mouse_pos()
+            return self.rect.collidepoint(virtual_pos)
+
+        return self.rect.collidepoint(event.pos)
 
     def is_hovered(self) -> bool:
         """Проверка наведения курсора."""
-        return self.rect.collidepoint(pygame.mouse.get_pos())
+        return self.rect.collidepoint(self._get_mouse_pos())

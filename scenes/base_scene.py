@@ -8,7 +8,7 @@ class BaseScene(ABC):
 
     def __init__(self, game):
         self.game = game
-        self.screen = game.screen
+        self.screen = game.virtual_screen
 
     @abstractmethod
     def handle_events(self, events: List[pygame.event]) -> None:
