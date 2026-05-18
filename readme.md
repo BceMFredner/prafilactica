@@ -34,7 +34,7 @@
 
 ```bash
 # Клонируйте репозиторий
-git clone <ссылка-на-репо>
+git clone https://github.com/BceMFredner/prafilactica.git
 cd dental_game
 
 # Создайте виртуальное окружение
