@@ -31,10 +31,29 @@ class InfoPoint:
     def _calculate_dimensions(self) -> None:
         """Расчёт размеров окна информации."""
         font = pygame.font.Font(None, self.FONT_SIZE)
-        lines = self.text.split('\n')
+        result_lines = []
 
-        max_text_width = max(font.size(line)[0] for line in lines) if lines else 0
-        text_height = len(lines) * self.LINE_HEIGHT
+        # Разбиваем по явным переносам \n
+        for paragraph in self.text.split('\n'):
+            words = paragraph.split()
+
+            # Пустой параграф (был \n) → добавляем пустую строку
+            if not words:
+                result_lines.append('')
+                continue
+
+            # Собираем строки внутри параграфа
+            current = words[0]
+            for word in words[1:]:
+                if len(current) + 1 + len(word) <= LETTER_IN_ROW:
+                    current += ' ' + word
+                else:
+                    result_lines.append(current)
+                    current = word
+            result_lines.append(current)
+
+        max_text_width = max(font.size(line)[0] for line in result_lines) if result_lines else 0
+        text_height = len(result_lines) * self.LINE_HEIGHT
 
         self.rect_width = max(max_text_width, self.IMG_WIDTH) + self.PADDING
         self.rect_width = max(self.rect_width, self.MIN_WIDTH)
