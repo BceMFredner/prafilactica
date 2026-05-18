@@ -193,8 +193,8 @@ class SettingsScene(BaseScene):
         changes = {
             "fullscreen_enabled": self.current_fullscreen != self.original_settings.get("fullscreen_enabled", True),
             "resolution_index": self.current_resolution_idx != self.original_settings.get("resolution_index", 0),
-            "music_volume": abs(self.music_volume - self.original_settings.get("music_volume", 0.7)) > 0.01,
-            "voice_volume": abs(self.voice_volume - self.original_settings.get("voice_volume", 0.7)) > 0.01,
+            "music_volume": self.music_volume != self.original_settings.get("music_volume", 0.5),
+            "voice_volume": self.voice_volume != self.original_settings.get("voice_volume", 0.5),
         }
 
         self.has_changes = any(changes.values())
@@ -257,8 +257,9 @@ class SettingsScene(BaseScene):
         # Применяем настройки громкости музыки
         self.game.music_manager.set_volume(self.pending_settings["music_volume"])
 
-        # Применяем настройки дисплея
-        self.game._apply_display_settings()
+        # Применяем только настройки дисплея (fullscreen/resolution), если они изменились
+        # Громкость применяется выше, чтобы избежать мерцания
+        self.game._apply_display_settings_only()
 
         # Сохраняем настройки в файл
         self.storage.save(self.pending_settings)
@@ -305,8 +306,9 @@ class SettingsScene(BaseScene):
         # Применяем настройки громкости музыки
         self.game.music_manager.set_volume(self.music_volume)
 
-        # Применяем настройки дисплея
-        self.game._apply_display_settings()
+        # Применяем только настройки дисплея (fullscreen/resolution), если они изменились
+        # Громкость применяется выше, чтобы избежать мерцания
+        self.game._apply_display_settings_only()
 
     def _cancel_settings(self) -> None:
         """Отмена настроек и возврат к предыдущим."""
@@ -370,7 +372,10 @@ class SettingsScene(BaseScene):
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.btn_fullscreen.is_clicked(event):
                     self.current_fullscreen = not self.current_fullscreen
-                    self._apply_settings_immediately()
+                    # Применяем только дисплей (без громкости, чтобы избежать мерцания)
+                    self.game.fullscreen_enabled = self.current_fullscreen
+                    self.game.resolution_index = self.current_resolution_idx
+                    self.game._apply_display_settings_only()
                     self._check_changes()
                     self._recreate_ui()
                     return
@@ -378,7 +383,10 @@ class SettingsScene(BaseScene):
                 if self.btn_resolution.is_clicked(event):
                     if not self.current_fullscreen:
                         self.current_resolution_idx = (self.current_resolution_idx + 1) % len(self.RESOLUTIONS_16_9)
-                        self._apply_settings_immediately()
+                        # Применяем только дисплей (без громкости, чтобы избежать мерцания)
+                        self.game.fullscreen_enabled = self.current_fullscreen
+                        self.game.resolution_index = self.current_resolution_idx
+                        self.game._apply_display_settings_only()
                         self._check_changes()
                         self._recreate_ui()
                     return
@@ -405,8 +413,13 @@ class SettingsScene(BaseScene):
             self.music_volume = self.slider_music.value
             self.voice_volume = self.slider_voice.value
 
-            if abs(old_music - self.music_volume) > 0.01 or abs(old_voice - self.voice_volume) > 0.01:
-                self._apply_settings_immediately()
+            # Проверяем изменения громкости (любое изменение, даже минимальное)
+            if old_music != self.music_volume or old_voice != self.voice_volume:
+                # Применяем только громкость (без дисплея, чтобы избежать мерцания)
+                self.game.music_volume = self.music_volume
+                self.game.voice_volume = self.voice_volume
+                self.game.music_manager.set_volume(self.music_volume)
+                # Проверяем изменения для кнопки "Принять"
                 self._check_changes()
     
     def update(self, dt: float) -> None:
@@ -434,6 +447,11 @@ class SettingsScene(BaseScene):
             current_time = pygame.time.get_ticks()
             if current_time - self.confirmation_start_time > self.CONFIRMATION_TIMEOUT:
                 self._cancel_settings()
+
+        # Постоянно проверяем изменения в update (для слайдеров и кнопок)
+        # Это нужно для корректной работы кнопки "Принять" при медленном движении
+        if not self.show_confirmation:
+            self._check_changes()
     
     def draw(self) -> None:
         """Отрисовка сцены настроек."""
@@ -512,7 +530,9 @@ class SettingsScene(BaseScene):
 
 class VolumeSlider:
     """Слайдер громкости."""
-    
+    # Минимальное расстояние для регистрации изменения (в пикселях)
+    # Уменьшено до 5 пикселей для более точной регистрации медленных движений
+    MIN_CHANGE_PIXELS = 1
     def __init__(self, x: int, y: int, width: int, height: int, 
                  label: str, value: float = 0.5, color: tuple = Colors.GREEN):
         self.x = x
@@ -529,13 +549,25 @@ class VolumeSlider:
         self.slider_x = x + 200  # место для текста лейбла
         self.slider_width = width - 200
         self.handle_radius = 15
+        # Для отслеживания последнего значения в пикселях
+        self._last_pixel_value = self._value_to_pixels(value)
+        # Сохраняем предыдущее значение для сравнения
+        self._prev_value = value
+
+    def _value_to_pixels(self, value: float) -> int:
+        """Преобразование значения в пиксели."""
+        return int(value * self.slider_width)
+
+    def _pixels_to_value(self, pixels: int) -> float:
+        """Преобразование пикселей в значение."""
+        return max(0.0, min(1.0, pixels / self.slider_width))
     
     def handle_event(self, event: pygame.event) -> None:
         """Обработка событий для слайдера."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mouse_x, mouse_y = event.pos
             # Проверяем клик по ручке слайдера
-            handle_x = self.slider_x + int(self.value * self.slider_width)
+            handle_x = self.slider_x + self._last_pixel_value
             handle_y = self.y + self.height // 2
             
             dist = ((mouse_x - handle_x) ** 2 + (mouse_y - handle_y) ** 2) ** 0.5
@@ -547,9 +579,17 @@ class VolumeSlider:
         
         elif event.type == pygame.MOUSEMOTION and self.dragging:
             mouse_x, _ = event.pos
-            # Ограничиваем значение от 0 до 1
-            new_value = (mouse_x - self.slider_x) / self.slider_width
-            self.value = max(0.0, min(1.0, new_value))
+            # Вычисляем новую позицию в пикселях
+            new_pixel_value = mouse_x - self.slider_x
+            new_pixel_value = max(0, min(self.slider_width, new_pixel_value))
+
+            # Обновляем value каждый кадр при перетаскивании для мгновенной реакции
+            # Это обеспечивает регистрацию даже медленных движений
+            self.value = self._pixels_to_value(new_pixel_value)
+            # Сохраняем pixel value для отрисовки
+            self._last_pixel_value = new_pixel_value
+            # Сбрасываем prev_value чтобы изменение было видно при следующей проверке
+            self._prev_value = self.value
     
     def update(self, mouse_x: int, mouse_y: int) -> None:
         """Обновление состояния слайдера (для ховер эффекта)."""
@@ -565,13 +605,13 @@ class VolumeSlider:
         track_y = self.y + self.height // 2
         track_rect = pygame.Rect(self.slider_x, track_y - 5, self.slider_width, 10)
         pygame.draw.rect(surface, Colors.GRAY, track_rect, border_radius=5)
-        
-        # Рисуем заполненную часть
-        fill_width = int(self.slider_width * self.value)
+
+        # Рисуем заполненную часть на основе _last_pixel_value для консистентности
+        fill_width = self._last_pixel_value
         fill_rect = pygame.Rect(self.slider_x, track_y - 5, fill_width, 10)
         pygame.draw.rect(surface, self.color, fill_rect, border_radius=5)
         
-        # Рисуем ручку
+        # Рисуем ручку на основе _last_pixel_value
         handle_x = self.slider_x + fill_width
         handle_y = track_y
         pygame.draw.circle(surface, Colors.WHITE, (handle_x, handle_y), self.handle_radius)

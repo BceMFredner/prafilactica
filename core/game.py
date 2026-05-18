@@ -96,6 +96,25 @@ class Game:
         # Применяем громкость музыки после изменения настроек
         self.music_manager.set_volume(self.music_volume)
 
+    def _apply_display_settings_only(self) -> None:
+        """Применение только настроек дисплея (без громкости)."""
+        from config.settings import RESOLUTIONS_16_9
+
+        if self.fullscreen_enabled:
+            # Полноэкранный режим - используем нативное разрешение монитора
+            info = pygame.display.Info()
+            self.screen_width: int = info.current_w
+            self.screen_height: int = info.current_h
+            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height), pygame.FULLSCREEN)
+        else:
+            # Оконный режим - используем выбранное разрешение из списка
+            resolutions = RESOLUTIONS_16_9
+            if self.resolution_index < len(resolutions):
+                self.screen_width, self.screen_height = resolutions[self.resolution_index]
+            else:
+                self.screen_width, self.screen_height = SCREEN_WIDTH, SCREEN_HEIGHT
+            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+
     def _setup_scenes(self) -> None:
         """Регистрация всех сцен игры."""
         self.scenes = {
