@@ -65,3 +65,9 @@ class Button:
     def is_hovered(self) -> bool:
         """Проверка наведения курсора."""
         return self.rect.collidepoint(self._get_mouse_pos())
+
+    def update(self, mouse_x: int, mouse_y: int) -> None:
+        """Обновление состояния кнопки (для ховер эффекта)."""
+        # Метод может быть вызван из update сцены для принудительного обновления ховера
+        # Ховер обрабатывается в draw(), но этот метод позволяет явно обновить состояние
+        pass

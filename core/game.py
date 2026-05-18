@@ -173,6 +173,11 @@ class Game:
             
             # Получение всех событий
             events = pygame.event.get()
+
+            # Добавляем событие MOUSEMOTION для обработки движения мыши в реальном времени
+            # Это нужно для корректной работы ховер эффектов и слайдеров
+            mouse_pos = pygame.mouse.get_pos()
+            events.append(pygame.event.Event(pygame.MOUSEMOTION, {'pos': mouse_pos, 'rel': (0, 0)}))
             
             # Обработка системных событий
             for event in events:
