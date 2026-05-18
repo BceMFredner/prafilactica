@@ -60,7 +60,7 @@ class LevelScene(BaseScene):
             loop=True                  # Зациклить
         )
         self.character.load_animation_from_gif(
-            "assets/images/man_idle.gif",
+            "assets/images/pasha_idle.gif",
             "idle",
             idle_config
         )
@@ -74,7 +74,7 @@ class LevelScene(BaseScene):
             loop=True                  # Зациклить
         )
         self.character.load_animation_from_gif(
-            "assets/images/man_walk.gif",
+            "assets/images/pasha_walk.gif",
             "walk",
             walk_config
         )
@@ -88,7 +88,7 @@ class LevelScene(BaseScene):
             loop=False                 # НЕ зацикливать (проиграть 1 раз)
         )
         self.character.load_animation_from_gif(
-            "assets/images/man_jump.gif",
+            "assets/images/pasha_jump.gif",
             "jump",
             jump_config
         )
