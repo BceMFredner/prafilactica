@@ -7,7 +7,8 @@ from ui.quiz_manager import QuizManager
 from core.camera import Camera
 from config.settings import (
     VIRTUAL_WIDTH, GROUND_Y, Colors, LEVEL_CONFIGS,
-    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, VIRTUAL_HEIGHT, PLAYER_SIZE
+    CAMERA_OFFSET_RATIO, PARALLAX_SPEED, VIRTUAL_HEIGHT, PLAYER_SIZE,
+    CHARACTER_BODY_WIDTH, CHARACTER_HEAD_RADIUS
 )
 from utils.resources import ResourceManager
 
@@ -68,7 +69,7 @@ class LevelScene(BaseScene):
         # === WALK (ходьба) - 6 кадров ===
         walk_config = AnimationConfig(
             frame_range=(0, 5),        # Кадры с 0 по 5 (всего 6 кадров)
-            frame_duration=150,        # 100мс на кадр = быстрее чем idle
+            frame_duration=210,        # 100мс на кадр = быстрее чем idle
             size=PLAYER_SIZE,           # Размер персонажа 256x256
             skip_frames=0,             # Без пропуска кадров
             loop=True                  # Зациклить
@@ -81,8 +82,8 @@ class LevelScene(BaseScene):
         
         # === JUMP (прыжок) - 8 кадров ===
         jump_config = AnimationConfig(
-            frame_range=(0, 7),        # Кадры с 0 по 7 (всего 8 кадров)
-            frame_duration=160,         # 80мс на кадр = быстрая анимация
+            frame_range=(3, 6),        # Кадры с 0 по 7 (всего 8 кадров)
+            frame_duration=250,         # 80мс на кадр = быстрая анимация
             size=PLAYER_SIZE,           # Размер персонажа 256x256
             skip_frames=0,             # Без пропуска кадров
             loop=False                 # НЕ зацикливать (проиграть 1 раз)
@@ -250,7 +251,7 @@ class LevelScene(BaseScene):
             # Линия направления
             center_x = self.character.rect.centerx + offset
             center_y = self.character.rect.centery
-            direction_end_x = center_x + (50 * self.character.direction)
+            direction_end_x = center_x + (CHARACTER_BODY_WIDTH * self.character.direction)
             pygame.draw.line(self.screen, Colors.GREEN,
                              (center_x, center_y),
                              (direction_end_x, center_y), 3)
@@ -287,6 +288,16 @@ class LevelScene(BaseScene):
         debug_text = font.render("DEBUG: ON" if self.debug_mode else "DEBUG: OFF",
                                  True, Colors.RED if self.debug_mode else Colors.GRAY)
         self.screen.blit(debug_text, (VIRTUAL_WIDTH - 150, 10))
+
+        # Отрисовка направления взгляда (используем константы)
+        if self.debug_mode and self.character:
+            offset = -self.camera.x
+            center_x = self.character.rect.centerx + offset
+            center_y = self.character.rect.centery
+            direction_end_x = center_x + (CHARACTER_BODY_WIDTH * self.character.direction)
+            pygame.draw.line(self.screen, Colors.YELLOW,
+                             (center_x, center_y),
+                             (direction_end_x, center_y), 2)
 
     def _is_quiz_active(self) -> bool:
         """Проверка активности викторины."""

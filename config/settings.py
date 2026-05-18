@@ -73,6 +73,10 @@ HITBOX_SIZE: Tuple[int, int] = (170, 400)
 # Анимация
 ANIM_OFFSET: int = -58  # Смещение анимации по вертикали
 
+# Размеры для отрисовки персонажа (используются в character.py и level_scene.py)
+CHARACTER_BODY_WIDTH: int = 50
+CHARACTER_HEAD_RADIUS: int = 25
+
 # Тень персонажа
 SHADOW_BASE_WIDTH: int = 100          # Базовая ширина тени
 SHADOW_MIN_WIDTH: int = 20            # Минимальная ширина тени
@@ -82,7 +86,7 @@ SHADOW_Y_OFFSET: int = -11            # Смещение тени по Y
 
 # Физика
 GRAVITY: float = 0.6
-JUMP_FORCE: float = -16.0
+JUMP_FORCE: float = -18.0
 GROUND_Y: int = VIRTUAL_HEIGHT - 200
 
 
@@ -115,6 +119,7 @@ class Colors:
     WHITE: Tuple[int, int, int] = (255, 255, 255)
     BLACK: Tuple[int, int, int] = (0, 0, 0)
     GRAY: Tuple[int, int, int] = (128, 128, 128)
+    YELLOW: Tuple[int, int, int] = (255, 255, 0)
 
     # Синие оттенки
     DARK_BLUE: Tuple[int, int, int] = (44, 62, 80)

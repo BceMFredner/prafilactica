@@ -61,7 +61,13 @@ class Game:
         # Определяем фактическое разрешение окна
         self._apply_display_settings()
 
+        # Настройка заголовка и иконки окна
         pygame.display.set_caption("Стоматологические отложения")
+        try:
+            icon = pygame.image.load("./assets/images/game_icon.png")
+            pygame.display.set_icon(icon)
+        except Exception:
+            pass  # Если иконка не найдена, используем стандартную
 
         # Тайминг
         self.clock = pygame.time.Clock()
@@ -74,7 +80,7 @@ class Game:
         
         self._setup_scenes()
     
-    def _apply_display_settings(self) -> None:
+    def _apply_display_settings(self, apply_volume: bool = True) -> None:
         """Применение настроек дисплея (разрешение и полноэкранный режим)."""
         from config.settings import RESOLUTIONS_16_9
         
@@ -94,26 +100,9 @@ class Game:
             self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         
         # Применяем громкость музыки после изменения настроек
-        self.music_manager.set_volume(self.music_volume)
+        if apply_volume:
+            self.music_manager.set_volume(self.music_volume)
 
-    def _apply_display_settings_only(self) -> None:
-        """Применение только настроек дисплея (без громкости)."""
-        from config.settings import RESOLUTIONS_16_9
-
-        if self.fullscreen_enabled:
-            # Полноэкранный режим - используем нативное разрешение монитора
-            info = pygame.display.Info()
-            self.screen_width: int = info.current_w
-            self.screen_height: int = info.current_h
-            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height), pygame.FULLSCREEN)
-        else:
-            # Оконный режим - используем выбранное разрешение из списка
-            resolutions = RESOLUTIONS_16_9
-            if self.resolution_index < len(resolutions):
-                self.screen_width, self.screen_height = resolutions[self.resolution_index]
-            else:
-                self.screen_width, self.screen_height = SCREEN_WIDTH, SCREEN_HEIGHT
-            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
 
     def _setup_scenes(self) -> None:
         """Регистрация всех сцен игры."""

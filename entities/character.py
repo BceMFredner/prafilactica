@@ -149,14 +149,16 @@ class Character:
                 
         # Стандартная отрисовка (если нет текстуры или режим выключен)
                 # Тело - центрируем относительно хитбокса
-                body_x = screen_x + (self.rect.width - 50) // 2
+                body_width = 50
+                body_x = screen_x + (self.rect.width - body_width) // 2
                 pygame.draw.rect(surface, self.color,
-                                 (body_x, screen_y_base, 50, self.rect.height),
+                                 (body_x, screen_y_base, body_width, self.rect.height),
                                  border_radius=10)
 
                 # Голова - по центру хитбокса
+                head_radius = 25
                 pygame.draw.circle(surface, Colors.SKIN,
-                                   (screen_x + self.rect.width // 2, screen_y_base - 20), 25)
+                                   (screen_x + self.rect.width // 2, screen_y_base - head_radius), head_radius)
 
                 # Глаз с учётом направления
                 eye_offset = 10 if self.direction > 0 else -10
