@@ -81,7 +81,7 @@ class LevelScene(BaseScene):
         
         # === JUMP (прыжок) - 8 кадров ===
         jump_config = AnimationConfig(
-            frame_range=(2, 7),        # Кадры с 0 по 7 (всего 8 кадров)
+            frame_range=(0, 7),        # Кадры с 0 по 7 (всего 8 кадров)
             frame_duration=160,         # 80мс на кадр = быстрая анимация
             size=PLAYER_SIZE,           # Размер персонажа 256x256
             skip_frames=0,             # Без пропуска кадров

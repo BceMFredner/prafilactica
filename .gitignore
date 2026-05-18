@@ -1,4 +1,37 @@
 ```
+# Python cache files
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Development environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Environment files
+.env
+.env.local
+*.env.*
+
+# Coverage reports
+.coverage
+coverage/
+htmlcov/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
 ```

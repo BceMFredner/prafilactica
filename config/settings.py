@@ -38,6 +38,14 @@ SCREEN_HEIGHT: int = 720
 FULLSCREEN: bool = True
 FPS: int = 60
 
+# Доступные разрешения 16:9 для выбора в настройках
+RESOLUTIONS_16_9 = [
+    (1280, 720),
+    (1920, 1080),
+    (2560, 1440),
+    (3840, 2160),
+]
+
 # Вычисляемые значения экрана
 MAIN_CENTER: Tuple[int, int] = (VIRTUAL_WIDTH // 2, VIRTUAL_HEIGHT // 2)
 

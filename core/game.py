@@ -16,6 +16,8 @@ from scenes.base_scene import BaseScene
 from scenes.menu_scene import MenuScene
 from scenes.level_scene import LevelScene
 from scenes.authors_scene import AuthorsScene
+from scenes.settings_scene import SettingsScene
+from core.music_manager import MusicManager
 
 
 class Game:
@@ -39,21 +41,17 @@ class Game:
         self.virtual_width: int = VIRTUAL_WIDTH
         self.virtual_height: int = VIRTUAL_HEIGHT
 
+        # Настройки (могут быть изменены в сцене настроек)
+        self.fullscreen_enabled: bool = FULLSCREEN
+        self.resolution_index: int = 0
+        self.music_volume: float = 0.7
+        self.voice_volume: float = 0.7
+
         # Создаем виртуальную поверхность для рендеринга
         self.virtual_screen = pygame.Surface((self.virtual_width, self.virtual_height))
 
         # Определяем фактическое разрешение окна
-        if FULLSCREEN:
-            # Полноэкранный режим - используем нативное разрешение монитора
-            info = pygame.display.Info()
-            self.screen_width: int = info.current_w
-            self.screen_height: int = info.current_h
-            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height), pygame.FULLSCREEN)
-        else:
-            # Оконный режим - используем настройки из settings.py
-            self.screen_width: int = SCREEN_WIDTH
-            self.screen_height: int = SCREEN_HEIGHT
-            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        self._apply_display_settings()
 
         pygame.display.set_caption("Стоматологические отложения")
 
@@ -61,11 +59,36 @@ class Game:
         self.clock = pygame.time.Clock()
         self.running: bool = True
         
+        # Менеджер музыки
+        self.music_manager = MusicManager()
+        
         # Сцены
         self.scenes: Dict[str, BaseScene] = {}
         self.current_scene: Optional[BaseScene] = None
         
         self._setup_scenes()
+    
+    def _apply_display_settings(self) -> None:
+        """Применение настроек дисплея (разрешение и полноэкранный режим)."""
+        from config.settings import RESOLUTIONS_16_9
+        
+        if self.fullscreen_enabled:
+            # Полноэкранный режим - используем нативное разрешение монитора
+            info = pygame.display.Info()
+            self.screen_width: int = info.current_w
+            self.screen_height: int = info.current_h
+            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height), pygame.FULLSCREEN)
+        else:
+            # Оконный режим - используем выбранное разрешение из списка
+            resolutions = RESOLUTIONS_16_9
+            if self.resolution_index < len(resolutions):
+                self.screen_width, self.screen_height = resolutions[self.resolution_index]
+            else:
+                self.screen_width, self.screen_height = SCREEN_WIDTH, SCREEN_HEIGHT
+            self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        
+        # Применяем громкость музыки после изменения настроек
+        self.music_manager.set_volume(self.music_volume)
 
     def _setup_scenes(self) -> None:
         """Регистрация всех сцен игры."""
@@ -73,6 +96,7 @@ class Game:
             "menu": MenuScene(self),
             "level": LevelScene(self),
             "authors": AuthorsScene(self),
+            "settings": SettingsScene(self),
         }
         self.switch_scene("menu")
 
@@ -97,6 +121,9 @@ class Game:
         # Переключаемся на новую сцену
         self.current_scene = self.scenes[scene_name]
         
+        # Воспроизводим музыку для новой сцены
+        self.music_manager.play(scene_name)
+        
         # Уведомляем новую сцену о входе
         if hasattr(self.current_scene, 'on_enter') and callable(self.current_scene.on_enter):
             self.current_scene.on_enter(**kwargs)
@@ -108,6 +135,13 @@ class Game:
         Обрабатывает события, обновляет логику и отрисовывает кадры
         до тех пор, пока флаг running не станет False.
         """
+        # Загружаем фоновое изображение для заполнения черных полос
+        try:
+            self.bg_fill_image = pygame.image.load("./assets/images/backgroundmenu.png").convert()
+            self.bg_fill_image = pygame.transform.scale(self.bg_fill_image, (VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
+        except:
+            self.bg_fill_image = None
+        
         while self.running:
             # Контроль FPS и расчёт delta time
             dt = self.clock.tick(FPS) / 1000.0
@@ -130,14 +164,48 @@ class Game:
                 self.current_scene.update(dt)
                 self.current_scene.draw()
 
-            # Масштабирование виртуального экрана на реальное разрешение
-            scaled_surface = pygame.transform.scale(self.virtual_screen, (self.screen_width, self.screen_height))
-            self.screen.blit(scaled_surface, (0, 0))
+            # Масштабирование с сохранением пропорций 16:9
+            self._draw_scaled_content()
 
             # Обновление экрана
             pygame.display.flip()
         
         pygame.quit()
+    
+    def _draw_scaled_content(self) -> None:
+        """
+        Отрисовка контента с масштабированием по меньшей стороне.
+        Сохраняет пропорции 16:9, заполняя черные полосы фоном.
+        """
+        # Вычисляем масштаб по меньшей стороне
+        screen_ratio = self.screen_width / self.screen_height
+        virtual_ratio = self.virtual_width / self.virtual_height
+        
+        if screen_ratio > virtual_ratio:
+            # Экран шире чем 16:9 (например 20:9) - масштабируем по высоте
+            scale = self.screen_height / self.virtual_height
+            scaled_width = int(self.virtual_width * scale)
+            scaled_height = self.screen_height
+            offset_x = (self.screen_width - scaled_width) // 2
+            offset_y = 0
+        else:
+            # Экран уже или равен 16:9 (например 4:3 или квадратный) - масштабируем по ширине
+            scale = self.screen_width / self.virtual_width
+            scaled_width = self.screen_width
+            scaled_height = int(self.virtual_height * scale)
+            offset_x = 0
+            offset_y = (self.screen_height - scaled_height) // 2
+        
+        # Заполняем экран фоном (для черных полос)
+        if self.bg_fill_image:
+            bg_scaled = pygame.transform.scale(self.bg_fill_image, (self.screen_width, self.screen_height))
+            self.screen.blit(bg_scaled, (0, 0))
+        else:
+            self.screen.fill((0, 0, 0))
+        
+        # Масштабируем виртуальный экран
+        scaled_surface = pygame.transform.scale(self.virtual_screen, (scaled_width, scaled_height))
+        self.screen.blit(scaled_surface, (offset_x, offset_y))
 
     @property
     def delta_time(self) -> float:

@@ -31,7 +31,7 @@ class MenuScene(BaseScene):
                                     Colors.PURPLE, Colors.PURPLE_HOVER),
             "subgingival": Button(BUTTON_CENTER_COORD[0]+350, BUTTON_CENTER_COORD[1]-70, BUTTON_WIDTH, BUTTON_HEIGHT, "Поддесневой камень",
                                   Colors.PURPLE, Colors.PURPLE_HOVER),
-            "authors": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+300, BUTTON_WIDTH, BUTTON_HEIGHT, "Авторы",
+            "settings": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+300, BUTTON_WIDTH, BUTTON_HEIGHT, "Настройки",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
             "quiz": Button(MAIN_CENTER[0] - BUTTON_WIDTH//2, MAIN_CENTER[1]+190, BUTTON_WIDTH, BUTTON_HEIGHT, "Квиз",
                            Colors.ORANGE, Colors.ORANGE_HOVER),
@@ -56,8 +56,8 @@ class MenuScene(BaseScene):
                         self.game.running = False
                     elif key == "quiz":
                         self.game.switch_scene("level", level_name="quiz")
-                    elif key == "authors":
-                        self.game.switch_scene("authors")
+                    elif key == "settings":
+                        self.game.switch_scene("settings")
                     else:
                         self.game.switch_scene("level", level_name=key)
                     return
