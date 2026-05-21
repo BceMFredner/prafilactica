@@ -1,8 +1,79 @@
 import pygame
 import os
 from typing import List, Dict, Optional, Tuple
-from config.settings import QuizConfig, Colors, QUIZ_QUESTIONS
+from config.settings import QuizConfig, Colors, QUIZ_QUESTIONS, GROUND_Y, VIRTUAL_WIDTH, VIRTUAL_HEIGHT
 from utils.resources import ResourceManager
+
+
+class QuizDoor:
+    """Дверь с вариантом ответа."""
+    
+    def __init__(self, x: int, y: int, width: int, height: int, answer_index: int):
+        self.rect = pygame.Rect(x, y, width, height)
+        self.answer_index = answer_index
+        self.interaction_rect = pygame.Rect(
+            x - 50, y, width + 100, height
+        )  # Зона взаимодействия
+        
+    def draw(self, surface: pygame.Surface, is_correct: bool = False, is_wrong: bool = False) -> None:
+        """Отрисовка двери."""
+        # Цвет двери
+        if is_correct:
+            color = Colors.GREEN
+        elif is_wrong:
+            color = Colors.RED
+        else:
+            color = Colors.DARK_BLUE
+            
+        # Рисуем дверь
+        pygame.draw.rect(surface, color, self.rect, border_radius=15)
+        pygame.draw.rect(surface, Colors.WHITE, self.rect, 3, border_radius=15)
+        
+        # Ручка двери
+        handle_x = self.rect.right - 20 if self.answer_index % 2 == 0 else self.rect.left + 20
+        handle_y = self.rect.centery
+        pygame.draw.circle(surface, Colors.GOLD, (handle_x, handle_y), 8)
+        
+    def can_interact(self, player_x: int) -> bool:
+        """Проверка возможности взаимодействия."""
+        return self.interaction_rect.collidepoint(player_x, GROUND_Y - 100)
+
+
+class QuizNPC:
+    """NPC который задает вопросы."""
+    
+    def __init__(self, x: int, y: int):
+        self.x = x
+        self.y = y
+        self.rect = pygame.Rect(x, y - 200, 100, 200)  # Упрощенный хитбокс
+        self.interaction_radius = 150
+        
+    def draw(self, surface: pygame.Surface) -> None:
+        """Отрисовка NPC."""
+        # Тело
+        body_rect = pygame.Rect(self.x - 40, self.y - 150, 80, 150)
+        pygame.draw.rect(surface, Colors.PURPLE, body_rect, border_radius=20)
+        
+        # Голова
+        head_pos = (self.x, self.y - 170)
+        pygame.draw.circle(surface, Colors.SKIN, head_pos, 30)
+        
+        # Глаза
+        pygame.draw.circle(surface, Colors.BLACK, (self.x - 10, self.y - 175), 5)
+        pygame.draw.circle(surface, Colors.BLACK, (self.x + 10, self.y - 175), 5)
+        
+        # Индикатор взаимодействия
+        font = pygame.font.Font(None, 28)
+        text = font.render("[E] Говорить", True, Colors.WHITE)
+        text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
+        text_bg.fill((0, 0, 0, 150))
+        surface.blit(text_bg, (self.x - text.get_width() // 2 - 10, self.y - 220))
+        surface.blit(text, (self.x - text.get_width() // 2, self.y - 215))
+        
+    def can_interact(self, player_x: int, player_y: int) -> bool:
+        """Проверка расстояния для взаимодействия."""
+        distance = abs(player_x - self.x)
+        return distance < self.interaction_radius
 
 
 class QuizManager:
@@ -15,29 +86,35 @@ class QuizManager:
         self.answered: bool = False
         self.selected_idx: int = -1
         self.correct_idx: int = -1
-
-        self.buttons: List[pygame.Rect] = []
-        self.next_btn: Optional[pygame.Rect] = None
-
+        
+        # NPC и двери
+        self.npc: Optional[QuizNPC] = None
+        self.doors: List[QuizDoor] = []
+        self.show_question: bool = False
+        self.question_text: str = ""
+        self.door_answers: List[int] = []  # Индексы ответов для каждой двери
+        
         self._create_ui_elements()
 
     def _create_ui_elements(self) -> None:
         """Создание UI элементов для викторины."""
         cfg = QuizConfig
-        start_x = (1920 - (cfg.BUTTON_WIDTH + cfg.BUTTON_SPACING) * 2) // 2
-
-        self.buttons = []
-        for i in range(4):
-            x = start_x + (i % 2) * (cfg.BUTTON_WIDTH + cfg.BUTTON_SPACING)
-            y = cfg.START_Y + (i // 2) * (cfg.BUTTON_HEIGHT + 15)
-            self.buttons.append(pygame.Rect(x, y, cfg.BUTTON_WIDTH, cfg.BUTTON_HEIGHT))
-
-        self.next_btn = pygame.Rect(
-            1920 // 2 - cfg.NEXT_BTN_WIDTH // 2,
-            620,
-            cfg.NEXT_BTN_WIDTH,
-            cfg.NEXT_BTN_HEIGHT
-        )
+        
+        # Создаем NPC в центре
+        self.npc = QuizNPC(960, GROUND_Y)
+        
+        # Создаем 3 двери на фоне
+        door_width = 200
+        door_height = 350
+        door_spacing = 100
+        total_width = door_width * 3 + door_spacing * 2
+        start_x = (1920 - total_width) // 2
+        door_y = GROUND_Y - door_height
+        
+        self.doors = []
+        for i in range(3):
+            x = start_x + i * (door_width + door_spacing)
+            self.doors.append(QuizDoor(x, door_y, door_width, door_height, i))
 
     def start(self, question_idx: int) -> None:
         """Активация викторины с указанным вопросом."""
@@ -46,21 +123,51 @@ class QuizManager:
         self.answered = False
         self.selected_idx = -1
         self.correct_idx = self.questions[question_idx]["ans"]
+        self.show_question = False
+        
+        # Распределяем ответы по дверям (берем 3 случайных из 4 вариантов)
+        import random
+        all_indices = [0, 1, 2, 3]
+        self.door_answers = random.sample(all_indices, 3)
+        
+        # Назначаем ответы дверям
+        for i, door in enumerate(self.doors):
+            door.answer_index = self.door_answers[i]
+
+    def handle_interaction(self, player_x: int, player_y: int, key_pressed: str) -> bool:
+        """Обработка взаимодействия. Возвращает True если выбран ответ."""
+        if not self.active:
+            return False
+            
+        # Взаимодействие с NPC (показываем вопрос)
+        if key_pressed == 'e' and self.npc and self.npc.can_interact(player_x, player_y):
+            if not self.show_question:
+                self.show_question = True
+                q = self.questions[self.current_idx]
+                self.question_text = q['q']
+            return False
+            
+        # Взаимодействие с дверями (только если показан вопрос и еще не отвечали)
+        if self.show_question and not self.answered:
+            for door in self.doors:
+                if key_pressed == 'e' and door.can_interact(player_x):
+                    self.selected_idx = door.answer_index
+                    self.answered = True
+                    return True
+                    
+        return False
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
-        """Обработка клика. Возвращает True если нажат 'Далее'."""
-        if not self.active:
+        """Обработка клика мышью (для обратной совместимости)."""
+        if not self.active or not self.show_question:
             return False
 
         if not self.answered:
-            for i, rect in enumerate(self.buttons):
-                if rect.collidepoint(pos):
-                    self.selected_idx = i
+            for i, door in enumerate(self.doors):
+                if door.rect.collidepoint(pos):
+                    self.selected_idx = door.answer_index
                     self.answered = True
-                    return False
-        else:
-            if self.next_btn.collidepoint(pos):
-                return True  # Сигнал для перехода к следующему вопросу
+                    return True
         return False
 
     def next_question(self) -> bool:
@@ -76,47 +183,55 @@ class QuizManager:
         if not self.active:
             return
 
-        # Затемнение фона
-        overlay = pygame.Surface((1920, 1080), pygame.SRCALPHA)
-        overlay.fill(Colors.TRANSPARENT_OVERLAY)
-        surface.blit(overlay, (0, 0))
+        # Рисуем NPC
+        if self.npc:
+            self.npc.draw(surface)
+            
+        # Рисуем двери
+        for i, door in enumerate(self.doors):
+            is_correct = self.answered and door.answer_index == self.correct_idx
+            is_wrong = self.answered and door.answer_index == self.selected_idx and door.answer_index != self.correct_idx
+            door.draw(surface, is_correct, is_wrong)
+            
+            # Текст ответа над дверью
+            q = self.questions[self.current_idx]
+            answer_text = q['opts'][door.answer_index]
+            font = pygame.font.Font(None, 32)
+            text = font.render(answer_text, True, Colors.WHITE)
+            text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
+            text_bg.fill((0, 0, 0, 150))
+            surface.blit(text_bg, (door.rect.centerx - text.get_width() // 2 - 10, door.rect.top - 40))
+            surface.blit(text, (door.rect.centerx - text.get_width() // 2, door.rect.top - 35))
 
-        q = self.questions[self.current_idx]
-
-        # Вопрос
-        q_font = pygame.font.Font(None, 40)
-        opt_font = pygame.font.Font(None, 30)
-
-        q_text = q_font.render(f"Вопрос {self.current_idx + 1}: {q['q']}", True, Colors.WHITE)
-        surface.blit(q_text, (1920 // 2 - q_text.get_width() // 2, 150))
-
-        # Изображение вопроса
-        if q.get('img') and os.path.exists(q['img']):
-            img = ResourceManager.load_image(q['img'],
-                                             (QuizConfig.IMAGE_WIDTH, QuizConfig.IMAGE_HEIGHT))
-            if img:
-                surface.blit(img, (1920 // 2 - QuizConfig.IMAGE_WIDTH // 2, 200))
-
-        # Варианты ответов
-        for i, rect in enumerate(self.buttons):
-            color = Colors.GRAY
-            if self.answered:
-                if i == self.correct_idx:
-                    color = Colors.GREEN
-                elif i == self.selected_idx:
-                    color = Colors.RED
-            pygame.draw.rect(surface, color, rect, border_radius=10)
-            pygame.draw.rect(surface, Colors.WHITE, rect, 2, border_radius=10)
-
-            txt = opt_font.render(q['opts'][i], True, Colors.WHITE)
-            surface.blit(txt, (rect.x + 20, rect.y + 15))
-
-        # Кнопка "Далее"
-        if self.answered:
-            pygame.draw.rect(surface, Colors.BLUE, self.next_btn, border_radius=10)
-            pygame.draw.rect(surface, Colors.WHITE, self.next_btn, 2, border_radius=10)
-            next_txt = opt_font.render("Далее →", True, Colors.WHITE)
-            surface.blit(next_txt, (self.next_btn.x + 50, self.next_btn.y + 15))
+        # Вопрос внизу экрана
+        if self.show_question:
+            q_font = pygame.font.Font(None, 48)
+            q_text = q_font.render(self.question_text, True, Colors.WHITE)
+            
+            # Фон для вопроса
+            bg_height = 100
+            bg_rect = pygame.Rect(0, VIRTUAL_HEIGHT - bg_height - 20, VIRTUAL_WIDTH, bg_height)
+            pygame.draw.rect(surface, Colors.DARK_BLUE, bg_rect, border_radius=15)
+            pygame.draw.rect(surface, Colors.WHITE, bg_rect, 3, border_radius=15)
+            
+            surface.blit(q_text, (VIRTUAL_WIDTH // 2 - q_text.get_width() // 2, 
+                                  VIRTUAL_HEIGHT - bg_height + 10))
+                                  
+            # Подсказка
+            if not self.answered:
+                hint_font = pygame.font.Font(None, 32)
+                hint = hint_font.render("Подойди к двери и нажми [E]", True, Colors.GRAY)
+                surface.blit(hint, (VIRTUAL_WIDTH // 2 - hint.get_width() // 2, 
+                                    VIRTUAL_HEIGHT - 40))
+            else:
+                # Показываем результат
+                result_font = pygame.font.Font(None, 36)
+                if self.selected_idx == self.correct_idx:
+                    result = result_font.render("Правильно! Переход на следующий уровень...", True, Colors.GREEN)
+                else:
+                    result = result_font.render("Неправильно! Попробуй еще раз.", True, Colors.RED)
+                surface.blit(result, (VIRTUAL_WIDTH // 2 - result.get_width() // 2, 
+                                      VIRTUAL_HEIGHT - 120))
 
     @property
     def is_finished(self) -> bool:
