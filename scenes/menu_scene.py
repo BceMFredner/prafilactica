@@ -55,7 +55,7 @@ class MenuScene(BaseScene):
                     if key == "exit":
                         self.game.running = False
                     elif key == "quiz":
-                        self.game.switch_scene("level", level_name="quiz")
+                        self.game.switch_scene("quiz")
                     elif key == "settings":
                         self.game.switch_scene("settings")
                     else:

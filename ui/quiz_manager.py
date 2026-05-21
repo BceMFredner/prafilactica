@@ -1,8 +1,9 @@
 import pygame
 import os
 from typing import List, Dict, Optional, Tuple
-from config.settings import QuizConfig, Colors, QUIZ_QUESTIONS, GROUND_Y, VIRTUAL_WIDTH, VIRTUAL_HEIGHT
+from config.settings import QuizConfig, Colors, QUIZ_QUESTIONS, GROUND_Y, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, PLAYER_SIZE
 from utils.resources import ResourceManager
+from core.animation import Animation, AnimationConfig
 
 
 class QuizDoor:
@@ -14,6 +15,7 @@ class QuizDoor:
         self.interaction_rect = pygame.Rect(
             x - 50, y, width + 100, height
         )  # Зона взаимодействия
+        self.text_visible = False  # Видимость текста ответа
         
     def draw(self, surface: pygame.Surface, is_correct: bool = False, is_wrong: bool = False) -> None:
         """Отрисовка двери."""
@@ -40,35 +42,67 @@ class QuizDoor:
 
 
 class QuizNPC:
-    """NPC который задает вопросы."""
+    """NPC который задает вопросы с GIF анимацией."""
     
     def __init__(self, x: int, y: int):
         self.x = x
         self.y = y
-        self.rect = pygame.Rect(x, y - 200, 100, 200)  # Упрощенный хитбокс
-        self.interaction_radius = 150
+        self.rect = pygame.Rect(x - 128, y - 512, 256, 512)  # Хитбокс под размер текстуры
+        self.interaction_radius = 200
+        self.animation: Optional[Animation] = None
+        self.texture_mode = False
+        
+    def load_animation(self, gif_path: str) -> None:
+        """Загрузка GIF анимации для NPC."""
+        try:
+            anim_config = AnimationConfig(
+                frame_range=(0, 7),        # Все 8 кадров
+                frame_duration=200,        # 200мс на кадр
+                size=(256, 512),           # Размер персонажа
+                skip_frames=0,
+                loop=True
+            )
+            from core.animation import TextureManager
+            self.animation = TextureManager.load_gif_animation(gif_path, "quiz_npc", anim_config)
+            self.animation.play(reset=True)
+            self.texture_mode = True
+        except Exception as e:
+            print(f"Не удалось загрузить анимацию NPC: {e}")
+            self.texture_mode = False
+        
+    def update_animation(self, dt: float) -> None:
+        """Обновление анимации."""
+        if self.animation and self.texture_mode:
+            self.animation.update(int(dt * 1000))  # dt в секундах, переводим в мс
         
     def draw(self, surface: pygame.Surface) -> None:
         """Отрисовка NPC."""
-        # Тело
-        body_rect = pygame.Rect(self.x - 40, self.y - 150, 80, 150)
-        pygame.draw.rect(surface, Colors.PURPLE, body_rect, border_radius=20)
-        
-        # Голова
-        head_pos = (self.x, self.y - 170)
-        pygame.draw.circle(surface, Colors.SKIN, head_pos, 30)
-        
-        # Глаза
-        pygame.draw.circle(surface, Colors.BLACK, (self.x - 10, self.y - 175), 5)
-        pygame.draw.circle(surface, Colors.BLACK, (self.x + 10, self.y - 175), 5)
+        if self.texture_mode and self.animation:
+            # Отрисовка текущего кадра анимации
+            frame = self.animation.get_current_frame()
+            if frame:
+                # Центрируем по позиции x
+                frame_x = self.x - frame.get_width() // 2
+                frame_y = self.y - frame.get_height()
+                surface.blit(frame, (frame_x, frame_y))
+        else:
+            # Резервная отрисовка (если нет текстуры)
+            body_rect = pygame.Rect(self.x - 40, self.y - 150, 80, 150)
+            pygame.draw.rect(surface, Colors.PURPLE, body_rect, border_radius=20)
+            
+            head_pos = (self.x, self.y - 170)
+            pygame.draw.circle(surface, Colors.SKIN, head_pos, 30)
+            
+            pygame.draw.circle(surface, Colors.BLACK, (self.x - 10, self.y - 175), 5)
+            pygame.draw.circle(surface, Colors.BLACK, (self.x + 10, self.y - 175), 5)
         
         # Индикатор взаимодействия
         font = pygame.font.Font(None, 28)
         text = font.render("[E] Говорить", True, Colors.WHITE)
         text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
         text_bg.fill((0, 0, 0, 150))
-        surface.blit(text_bg, (self.x - text.get_width() // 2 - 10, self.y - 220))
-        surface.blit(text, (self.x - text.get_width() // 2, self.y - 215))
+        surface.blit(text_bg, (self.x - text.get_width() // 2 - 10, self.y - 540))
+        surface.blit(text, (self.x - text.get_width() // 2, self.y - 535))
         
     def can_interact(self, player_x: int, player_y: int) -> bool:
         """Проверка расстояния для взаимодействия."""
@@ -103,6 +137,9 @@ class QuizManager:
         # Создаем NPC в центре
         self.npc = QuizNPC(960, GROUND_Y)
         
+        # Загружаем GIF анимацию для NPC
+        self.npc.load_animation("assets/images/quiz_npc.gif")
+        
         # Создаем 3 двери на фоне
         door_width = 200
         door_height = 350
@@ -125,6 +162,10 @@ class QuizManager:
         self.correct_idx = self.questions[question_idx]["ans"]
         self.show_question = False
         
+        # Сбрасываем видимость текстов ответов на дверях
+        for door in self.doors:
+            door.text_visible = False
+        
         # Распределяем ответы по дверям (берем 3 случайных из 4 вариантов)
         import random
         all_indices = [0, 1, 2, 3]
@@ -134,17 +175,24 @@ class QuizManager:
         for i, door in enumerate(self.doors):
             door.answer_index = self.door_answers[i]
 
+    def show_answers(self) -> None:
+        """Показать варианты ответов над дверями."""
+        for door in self.doors:
+            door.text_visible = True
+
     def handle_interaction(self, player_x: int, player_y: int, key_pressed: str) -> bool:
         """Обработка взаимодействия. Возвращает True если выбран ответ."""
         if not self.active:
             return False
             
-        # Взаимодействие с NPC (показываем вопрос)
+        # Взаимодействие с NPC (показываем вопрос и варианты ответов)
         if key_pressed == 'e' and self.npc and self.npc.can_interact(player_x, player_y):
             if not self.show_question:
                 self.show_question = True
                 q = self.questions[self.current_idx]
                 self.question_text = q['q']
+                # Показываем варианты ответов над дверями
+                self.show_answers()
             return False
             
         # Взаимодействие с дверями (только если показан вопрос и еще не отвечали)
@@ -193,15 +241,16 @@ class QuizManager:
             is_wrong = self.answered and door.answer_index == self.selected_idx and door.answer_index != self.correct_idx
             door.draw(surface, is_correct, is_wrong)
             
-            # Текст ответа над дверью
-            q = self.questions[self.current_idx]
-            answer_text = q['opts'][door.answer_index]
-            font = pygame.font.Font(None, 32)
-            text = font.render(answer_text, True, Colors.WHITE)
-            text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
-            text_bg.fill((0, 0, 0, 150))
-            surface.blit(text_bg, (door.rect.centerx - text.get_width() // 2 - 10, door.rect.top - 40))
-            surface.blit(text, (door.rect.centerx - text.get_width() // 2, door.rect.top - 35))
+            # Текст ответа над дверью (только если показан вопрос)
+            if self.show_question and door.text_visible:
+                q = self.questions[self.current_idx]
+                answer_text = q['opts'][door.answer_index]
+                font = pygame.font.Font(None, 32)
+                text = font.render(answer_text, True, Colors.WHITE)
+                text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
+                text_bg.fill((0, 0, 0, 150))
+                surface.blit(text_bg, (door.rect.centerx - text.get_width() // 2 - 10, door.rect.top - 40))
+                surface.blit(text, (door.rect.centerx - text.get_width() // 2, door.rect.top - 35))
 
         # Вопрос внизу экрана
         if self.show_question:
