@@ -262,7 +262,7 @@ LEVEL_CONFIGS: Dict[str, Dict[str, Any]] = {
     },
     "quiz": {
         "title": "Забег: Викторина",
-        "width": 3500,
+        "width": 6000,
         "quiz_triggers": [1000, 2000, 3000],
         "info_points": []
     }

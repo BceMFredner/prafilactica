@@ -62,7 +62,7 @@ class QuizNPC:
             anim_config = AnimationConfig(
                 frame_range=(0, 7),
                 frame_duration=200,
-                size=(256, 512),
+                size=(512, 512),
                 skip_frames=0,
                 loop=True
             )
@@ -116,6 +116,7 @@ class QuizScene(BaseScene):
         self.character: Optional[Character] = None
         self.camera: Optional[Camera] = None
         self.bg_image: Optional[pygame.Surface] = None
+        self.bg_width: int = 0
         
         # Элементы викторины
         self.npc: Optional[QuizNPC] = None
@@ -210,9 +211,20 @@ class QuizScene(BaseScene):
         quiz_bg_path = IMAGES_DIR / "backgroundquiz.png"
         if quiz_bg_path.exists():
             self.bg_image = pygame.image.load(str(quiz_bg_path)).convert()
-            self.bg_image = pygame.transform.scale(self.bg_image, (VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
+            # Растягиваем по высоте, сохраняем пропорции для ширины
+            original_width = self.bg_image.get_width()
+            original_height = self.bg_image.get_height()
+
+            # Масштабируем по высоте до VIRTUAL_HEIGHT
+            scale_factor = VIRTUAL_HEIGHT / original_height
+            new_width = int(original_width * scale_factor)
+            new_height = VIRTUAL_HEIGHT
+
+            self.bg_image = pygame.transform.scale(self.bg_image, (new_width, new_height))
+            self.bg_width = new_width
         else:
             self.bg_image = None
+            self.bg_width = 0
 
     def _create_doors(self) -> None:
         """Создание 3 дверей на сцене."""
@@ -350,9 +362,20 @@ class QuizScene(BaseScene):
 
     def draw(self) -> None:
         """Отрисовка сцены."""
-        # Фон
-        if self.bg_image:
-            self.screen.blit(self.bg_image, (0, 0))
+        # Фон с возможностью прокрутки влево-вправо
+        if self.bg_image and self.bg_width > 0:
+            # Позиция фона зависит от позиции камеры
+            bg_offset = -(self.camera.x * 1) % self.bg_width
+
+            # Рисуем фон циклично
+            x = bg_offset
+            while x < VIRTUAL_WIDTH:
+                self.screen.blit(self.bg_image, (x, 0))
+                x += self.bg_width
+
+            # Если нужно, дорисовываем еще один тайл слева
+            if bg_offset > 0:
+                self.screen.blit(self.bg_image, (bg_offset - self.bg_width, 0))
         else:
             self.screen.fill((60, 40, 80))
         
