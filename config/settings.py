@@ -210,7 +210,7 @@ class LevelConfig:
     width: int
     info_points: List[Dict[str, Any]] = field(default_factory=list)
     quiz_triggers: List[int] = field(default_factory=list)
-
+    npc_positions: List[Dict[str, Any]] = field(default_factory=list)  # Позиции NPC на уровне
 
 LEVEL_CONFIGS: Dict[str, Dict[str, Any]] = {
     "pellicle": {
@@ -222,6 +222,12 @@ LEVEL_CONFIGS: Dict[str, Dict[str, Any]] = {
             {"x": 2300, "text": "Невооружённым глазом увидеть пелликулу невозможно.", "img": "pellicle.png"},
             {"x": 3300, "text": "Это нормальный физиологический слой, который нельзя и не нужно удалять агрессивно!", "img": None},
             {"x": 4300, "text": "КОНЕЦ РАЗДЕЛА!", "img": None},
+        ],
+        "npc_positions": [
+            {"x": 400, "idle": "assets/images/lada_idle.gif", "speak": "assets/images/lada_speak1.gif", "scale": (512, 512)},
+            {"x": 1400, "idle": "assets/images/lada_idle.gif", "speak": "assets/images/lada_speak1.gif", "scale": (512, 512)},
+            {"x": 2400, "idle": "assets/images/lada_idle.gif", "speak": "assets/images/lada_speak1.gif", "scale": (512, 512)},
+            {"x": 3400, "idle": "assets/images/lada_idle.gif", "speak": "assets/images/lada_speak1.gif", "scale": (512, 512)},
         ]
     },
     "plaque": {

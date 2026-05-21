@@ -3,8 +3,12 @@ from typing import List, Optional
 from scenes.base_scene import BaseScene
 from entities.character import Character
 from entities.info_point import InfoPoint
+from entities.npc import NPC
 from ui.quiz_manager import QuizManager
-from core.camera import Camera
+# Прямой импорт вместо from core.camera import Camera для избежания циклического импорта
+import core.camera as camera_module
+Camera = camera_module.Camera
+
 from config.settings import (
     VIRTUAL_WIDTH, GROUND_Y, Colors, LEVEL_CONFIGS,
     CAMERA_OFFSET_RATIO, PARALLAX_SPEED, VIRTUAL_HEIGHT, PLAYER_SIZE,
@@ -34,6 +38,9 @@ class LevelScene(BaseScene):
         self.bg_width: int = 0
         # Дебаг режим для отображения хитбоксов
         self.debug_mode: bool = False
+
+        # NPC персонажи
+        self.npcs: List[NPC] = []
 
     def on_enter(self, level_name: str = "pellicle") -> None:
         """Инициализация уровня."""
@@ -113,6 +120,28 @@ class LevelScene(BaseScene):
 
         # Фон
         self._load_background()
+
+        # NPC персонажи для уровней
+        self._create_npcs()
+
+    def _create_npcs(self) -> None:
+        """Создание NPC персонажей для уровня."""
+        self.npcs = []
+
+        # Получаем конфигурацию NPC из LEVEL_CONFIGS для текущего уровня
+        config = LEVEL_CONFIGS.get(self.level_name, LEVEL_CONFIGS["pellicle"])
+        level_npcs = config.get("npc_positions", [])
+
+        for npc_config in level_npcs:
+            npc = NPC(
+                x=npc_config["x"],
+                y=GROUND_Y,
+                idle_gif=npc_config["idle"],
+                speak_gif=npc_config["speak"],
+                scale=npc_config.get("scale", (512, 512))
+            )
+            if npc.current_animation:
+                self.npcs.append(npc)
 
     def _load_background(self) -> None:
         """Загрузка и подготовка фонового изображения."""
@@ -195,15 +224,28 @@ class LevelScene(BaseScene):
         for point in self.info_points:
             point.check_activation(self.character.x, self.character.rect)
 
-    def draw(self) -> None:
-        """Отрисовка уровня."""
-        self._draw_background()
-        self._draw_info_points()
-        self._draw_character()
-        self._draw_ui()
+            # Проверка и активация NPC триггеров
+            for npc in self.npcs:
+                if npc.check_trigger(self.character.x, trigger_radius=50):
+                    npc.set_speaking(True)
+                else:
+                    npc.set_speaking(False)
 
-        if self._is_quiz_active():
-            self.quiz.draw(self.screen)
+            # Обновление анимаций NPC
+            for npc in self.npcs:
+                npc.update(dt)
+
+
+    def draw(self) -> None:
+            """Отрисовка уровня."""
+            self._draw_background()
+            self._draw_npcs()
+            self._draw_info_points()
+            self._draw_character()
+            self._draw_ui()
+
+            if self._is_quiz_active():
+                self.quiz.draw(self.screen)
 
     def _draw_background(self) -> None:
         """Отрисовка циклического фона с параллаксом."""
@@ -229,6 +271,15 @@ class LevelScene(BaseScene):
         for point in self.info_points:
             point.draw_marker(self.screen, offset, GROUND_Y, self.debug_mode)
             point.draw(self.screen, offset, self.debug_mode)
+
+    def _draw_npcs(self) -> None:
+        """Отрисовка NPC персонажей."""
+        if not self.camera:
+            return
+
+        offset = -self.camera.x
+        for npc in self.npcs:
+            npc.draw(self.screen, offset)
 
     def _draw_character(self) -> None:
         """Отрисовка персонажа."""
