@@ -17,31 +17,47 @@ class QuizDoor:
     """Дверь с вариантом ответа."""
     
     def __init__(self, x: int, y: int, width: int, height: int, answer_index: int):
+        self.x = x  # Позиция в мире
+        self.y = y
         self.rect = pygame.Rect(x, y, width, height)
         self.answer_index = answer_index
         self.interaction_rect = pygame.Rect(
             x - 50, y, width + 100, height
         )
         self.text_visible = False
-        
+
     def draw(self, surface: pygame.Surface, is_correct: bool = False, is_wrong: bool = False) -> None:
-        """Отрисовка двери."""
+        """Отрисовка двери без смещения (для UI)."""
+        self._draw_internal(surface, self.rect, is_correct, is_wrong)
+
+    def draw_with_offset(self, surface: pygame.Surface, offset: int, is_correct: bool = False, is_wrong: bool = False) -> None:
+        """Отрисовка двери со смещением камеры (привязка к миру)."""
+        offset_rect = pygame.Rect(
+            self.rect.x + offset,
+            self.rect.y,
+            self.rect.width,
+            self.rect.height
+        )
+        self._draw_internal(surface, offset_rect, is_correct, is_wrong)
+
+    def _draw_internal(self, surface: pygame.Surface, rect: pygame.Rect, is_correct: bool, is_wrong: bool) -> None:
+        """Внутренний метод отрисовки."""
         if is_correct:
             color = Colors.GREEN
         elif is_wrong:
             color = Colors.RED
         else:
             color = Colors.DARK_BLUE
-            
-        pygame.draw.rect(surface, color, self.rect, border_radius=15)
-        pygame.draw.rect(surface, Colors.WHITE, self.rect, 3, border_radius=15)
-        
-        handle_x = self.rect.right - 20 if self.answer_index % 2 == 0 else self.rect.left + 20
-        handle_y = self.rect.centery
+
+        pygame.draw.rect(surface, color, rect, border_radius=15)
+        pygame.draw.rect(surface, Colors.WHITE, rect, 3, border_radius=15)
+
+        handle_x = rect.right - 20 if self.answer_index % 2 == 0 else rect.left + 20
+        handle_y = rect.centery
         pygame.draw.circle(surface, Colors.GOLD, (handle_x, handle_y), 8)
-        
+
     def can_interact(self, player_x: int) -> bool:
-        """Проверка возможности взаимодействия."""
+        """Проверка возможности взаимодействия (использует мировые координаты)."""
         return self.interaction_rect.collidepoint(player_x, GROUND_Y - 100)
 
 
@@ -79,27 +95,36 @@ class QuizNPC:
             self.animation.update(int(dt * 1000))
         
     def draw(self, surface: pygame.Surface) -> None:
-        """Отрисовка NPC."""
+        """Отрисовка NPC без смещения."""
+        self._draw_internal(surface, self.x, self.y)
+
+    def draw_with_offset(self, surface: pygame.Surface, offset: int) -> None:
+        """Отрисовка NPC со смещением камеры (привязка к миру)."""
+        world_x = self.x + offset
+        self._draw_internal(surface, world_x, self.y)
+
+    def _draw_internal(self, surface: pygame.Surface, draw_x: int, draw_y: int) -> None:
+        """Внутренний метод отрисовки NPC."""
         if self.texture_mode and self.animation:
             frame = self.animation.get_current_frame()
             if frame:
-                frame_x = self.x - frame.get_width() // 2
-                frame_y = self.y - frame.get_height()
+                frame_x = draw_x - frame.get_width() // 2
+                frame_y = draw_y - frame.get_height()
                 surface.blit(frame, (frame_x, frame_y))
         else:
-            body_rect = pygame.Rect(self.x - 40, self.y - 150, 80, 150)
+            body_rect = pygame.Rect(draw_x - 40, draw_y - 150, 80, 150)
             pygame.draw.rect(surface, Colors.PURPLE, body_rect, border_radius=20)
-            head_pos = (self.x, self.y - 170)
+            head_pos = (draw_x, draw_y - 170)
             pygame.draw.circle(surface, Colors.SKIN, head_pos, 30)
-            pygame.draw.circle(surface, Colors.BLACK, (self.x - 10, self.y - 175), 5)
-            pygame.draw.circle(surface, Colors.BLACK, (self.x + 10, self.y - 175), 5)
-        
+            pygame.draw.circle(surface, Colors.BLACK, (draw_x - 10, draw_y - 175), 5)
+            pygame.draw.circle(surface, Colors.BLACK, (draw_x + 10, draw_y - 175), 5)
+
         font = pygame.font.Font(None, 28)
         text = font.render("[E] Говорить", True, Colors.WHITE)
         text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
         text_bg.fill((0, 0, 0, 150))
-        surface.blit(text_bg, (self.x - text.get_width() // 2 - 10, self.y - 540))
-        surface.blit(text, (self.x - text.get_width() // 2, self.y - 535))
+        surface.blit(text_bg, (draw_x - text.get_width() // 2 - 10, draw_y - 540))
+        surface.blit(text, (draw_x - text.get_width() // 2, draw_y - 535))
         
     def can_interact(self, player_x: int, player_y: int) -> bool:
         """Проверка расстояния для взаимодействия."""
@@ -117,6 +142,7 @@ class QuizScene(BaseScene):
         self.camera: Optional[Camera] = None
         self.bg_image: Optional[pygame.Surface] = None
         self.bg_width: int = 0
+        self.level_width: int = 0
         
         # Элементы викторины
         self.npc: Optional[QuizNPC] = None
@@ -136,9 +162,13 @@ class QuizScene(BaseScene):
         
         self._quiz_answer_time: float = 0
 
+        self.debug_mode: bool = False
+
     def on_enter(self, level_name: str = "quiz") -> None:
         """Инициализация сцены викторины."""
         config = LEVEL_CONFIGS.get(level_name, LEVEL_CONFIGS["quiz"])
+
+        self.level_width = config["width"]
         
         # Персонаж игрока
         self.character = Character(100, GROUND_Y - 80)
@@ -185,15 +215,15 @@ class QuizScene(BaseScene):
         
         self.character.set_animation("idle")
         self.character.set_texture_mode(True)
-        
-        # Камера
-        self.camera = Camera(VIRTUAL_WIDTH, config["width"], 0.3)
+
+        # Камера - ограничиваем уровнем ширины фона
+        self.camera = Camera(VIRTUAL_WIDTH, self.level_width, 0.3)
         
         # Загрузка фона викторины
         self._load_background()
         
         # Создание NPC
-        self.npc = QuizNPC(960, GROUND_Y)
+        self.npc = QuizNPC(500, GROUND_Y)
         self.npc.load_animation("assets/images/ktoto_idle.gif")
         
         # Создание дверей
@@ -204,27 +234,24 @@ class QuizScene(BaseScene):
         self._start_question(0)
 
     def _load_background(self) -> None:
-        """Загрузка фона викторины."""
+        """Загрузка фона викторины - одно фото, масштабированное только по высоте."""
         from pathlib import Path
         from config.settings import IMAGES_DIR
-        
+
         quiz_bg_path = IMAGES_DIR / "backgroundquiz.png"
         if quiz_bg_path.exists():
-            self.bg_image = pygame.image.load(str(quiz_bg_path)).convert()
-            # Растягиваем по высоте, сохраняем пропорции для ширины
-            original_width = self.bg_image.get_width()
-            original_height = self.bg_image.get_height()
-
-            # Масштабируем по высоте до VIRTUAL_HEIGHT
-            scale_factor = VIRTUAL_HEIGHT / original_height
-            new_width = int(original_width * scale_factor)
-            new_height = VIRTUAL_HEIGHT
-
-            self.bg_image = pygame.transform.scale(self.bg_image, (new_width, new_height))
+            original_bg = pygame.image.load(str(quiz_bg_path)).convert()
+            # Масштабируем ТОЛЬКО по высоте до VIRTUAL_HEIGHT, сохраняя пропорции
+            scale_factor = VIRTUAL_HEIGHT / original_bg.get_height()
+            new_width = int(original_bg.get_width() * scale_factor)
+            self.bg_image = pygame.transform.scale(original_bg, (new_width, VIRTUAL_HEIGHT))
             self.bg_width = new_width
+            # Уровень равен ширине масштабированного фона - камера не уходит за границы
+            self.level_width = self.bg_width
         else:
             self.bg_image = None
-            self.bg_width = 0
+            self.bg_width = VIRTUAL_WIDTH
+            self.level_width = VIRTUAL_WIDTH
 
     def _create_doors(self) -> None:
         """Создание 3 дверей на сцене."""
@@ -232,7 +259,7 @@ class QuizScene(BaseScene):
         door_height = 350
         door_spacing = 100
         total_width = door_width * 3 + door_spacing * 2
-        start_x = (VIRTUAL_WIDTH - total_width) // 2
+        start_x = 1200
         door_y = GROUND_Y - door_height
         
         self.doors = []
@@ -270,6 +297,11 @@ class QuizScene(BaseScene):
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.game.switch_scene("menu")
+                    return
+
+                # Дебаг режим (F1) как в level_scene
+                if event.key == pygame.K_F1:
+                    self.debug_mode = not self.debug_mode
                     return
                     
                 if event.key == pygame.K_SPACE:
@@ -321,7 +353,8 @@ class QuizScene(BaseScene):
 
         # Физика
         self.character.update()
-        self.character.constrain_position(0, VIRTUAL_WIDTH)
+        # Ограничиваем персонажа пределами уровня (ширина фона)
+        self.character.constrain_position(0, self.level_width)
 
         # Переключение анимаций игрока
         if not self.character.on_ground:
@@ -362,28 +395,22 @@ class QuizScene(BaseScene):
 
     def draw(self) -> None:
         """Отрисовка сцены."""
-        # Фон с возможностью прокрутки влево-вправо
-        if self.bg_image and self.bg_width > 0:
-            # Позиция фона зависит от позиции камеры
-            bg_offset = -(self.camera.x * 1) % self.bg_width
+        # Смещение для отрисовки объектов мира (фон, двери, NPC привязаны к миру)
+        offset = -self.camera.x if self.camera else 0
 
-            # Рисуем фон циклично
-            x = bg_offset
-            while x < VIRTUAL_WIDTH:
-                self.screen.blit(self.bg_image, (x, 0))
-                x += self.bg_width
-
-            # Если нужно, дорисовываем еще один тайл слева
-            if bg_offset > 0:
-                self.screen.blit(self.bg_image, (bg_offset - self.bg_width, 0))
+        # Фон - одно изображение без цикличности, двигается вместе с камерой
+        if self.bg_image:
+            # Рисуем фон со смещением камеры (привязан к миру, двигается влево когда игрок идет вправо)
+            self.screen.blit(self.bg_image, (offset, 0))
         else:
             self.screen.fill((60, 40, 80))
-        
-        # Двери (рисуем всегда)
+
+        # Двери (рисуем со смещением камеры, привязаны к фону)
         for i, door in enumerate(self.doors):
             is_correct = self.answered and door.answer_index == self.correct_idx
             is_wrong = self.answered and door.answer_index == self.selected_idx and door.answer_index != self.correct_idx
-            door.draw(self.screen, is_correct, is_wrong)
+            # Создаем временный rect со смещением для отрисовки
+            door.draw_with_offset(self.screen, offset, is_correct, is_wrong)
             
             # Текст ответа над дверью
             if self.show_question and door.text_visible:
@@ -393,21 +420,81 @@ class QuizScene(BaseScene):
                 text = font.render(answer_text, True, Colors.WHITE)
                 text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
                 text_bg.fill((0, 0, 0, 150))
-                self.screen.blit(text_bg, (door.rect.centerx - text.get_width() // 2 - 10, door.rect.top - 40))
-                self.screen.blit(text, (door.rect.centerx - text.get_width() // 2, door.rect.top - 35))
+                door_center_x = door.rect.centerx + offset
+                self.screen.blit(text_bg, (door_center_x - text.get_width() // 2 - 10, door.rect.top - 40))
+                self.screen.blit(text, (door_center_x - text.get_width() // 2, door.rect.top - 35))
         
         # NPC
         if self.npc:
-            self.npc.draw(self.screen)
+            self.npc.draw_with_offset(self.screen, offset)
         
         # Вопрос внизу экрана
         if self.show_question:
             self._draw_question_ui()
         
         # Отрисовка персонажа
-        offset = -self.camera.x if self.camera else 0
+
         self.character.draw_shadow(self.screen, offset)
         self.character.draw(self.screen, offset)
+
+        if self.debug_mode:
+            self._draw_debug()
+
+    def _draw_debug(self) -> None:
+        """Отрисовка дебаг информации (хитбоксы, границы)."""
+        offset = -self.camera.x if self.camera else 0
+
+        # Хитбокс персонажа
+        debug_rect = pygame.Rect(self.character.rect.x + offset,
+                                 self.character.rect.y,
+                                 self.character.rect.width,
+                                 self.character.rect.height)
+        pygame.draw.rect(self.screen, Colors.RED, debug_rect, 2)
+
+        # Линия направления взгляда
+        from config.settings import CHARACTER_BODY_WIDTH
+        center_x = self.character.rect.centerx + offset
+        center_y = self.character.rect.centery
+        direction_end_x = center_x + (CHARACTER_BODY_WIDTH * self.character.direction)
+        pygame.draw.line(self.screen, Colors.GREEN,
+                         (center_x, center_y),
+                         (direction_end_x, center_y), 3)
+
+        # Хитбокс пола (линия земли)
+        pygame.draw.line(self.screen, Colors.BLUE,
+                         (0, GROUND_Y),
+                         (VIRTUAL_WIDTH, GROUND_Y), 3)
+
+        # Подпись для пола
+        font = pygame.font.Font(None, 24)
+        ground_label = font.render("GROUND HITBOX", True, Colors.BLUE)
+        self.screen.blit(ground_label, (10, GROUND_Y - 25))
+
+        # Границы уровня
+        left_boundary = pygame.Rect(0 + offset, 0, 5, VIRTUAL_HEIGHT)
+        right_boundary = pygame.Rect(self.level_width + offset, 0, 5, VIRTUAL_HEIGHT)
+        pygame.draw.rect(self.screen, Colors.YELLOW, left_boundary)
+        pygame.draw.rect(self.screen, Colors.YELLOW, right_boundary)
+
+        # Инфо о позиции
+        pos_text = font.render(f"Player: {self.character.x} | Cam: {int(self.camera.x)} | Level: {self.level_width}",
+                               True, Colors.WHITE)
+        self.screen.blit(pos_text, (10, 10))
+
+        # Хитбоксы дверей
+        for door in self.doors:
+            door_rect = pygame.Rect(door.rect.x + offset, door.rect.y, door.rect.width, door.rect.height)
+            pygame.draw.rect(self.screen, Colors.PURPLE, door_rect, 2)
+
+            interaction_rect = pygame.Rect(door.interaction_rect.x + offset, door.interaction_rect.y,
+                                           door.interaction_rect.width, door.interaction_rect.height)
+            pygame.draw.rect(self.screen, Colors.ORANGE, interaction_rect, 1)
+
+        # Хитбокс NPC
+        if self.npc:
+            npc_rect = pygame.Rect(self.npc.rect.x + offset, self.npc.rect.y,
+                                   self.npc.rect.width, self.npc.rect.height)
+            pygame.draw.rect(self.screen, Colors.PURPLE, npc_rect, 2)
 
     def _draw_question_ui(self) -> None:
         """Отрисовка интерфейса вопроса."""
@@ -435,3 +522,9 @@ class QuizScene(BaseScene):
                 result = result_font.render("Неправильно! Попробуй еще раз.", True, Colors.RED)
             self.screen.blit(result, (VIRTUAL_WIDTH // 2 - result.get_width() // 2, 
                                       VIRTUAL_HEIGHT - 120))
+
+        # Индикатор дебаг режима
+        font = pygame.font.Font(None, 36)
+        debug_text = font.render("DEBUG: ON" if self.debug_mode else "DEBUG: OFF",
+                                 True, Colors.RED if self.debug_mode else Colors.GRAY)
+        self.screen.blit(debug_text, (VIRTUAL_WIDTH - 150, 10))
