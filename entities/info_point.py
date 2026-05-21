@@ -18,15 +18,18 @@ class InfoPoint:
     LINE_HEIGHT: int = 30
     FONT_SIZE: int = 26
 
-    def __init__(self, x: int, text: str, image_path: str = None):
+    def __init__(self, x: int, text: str, image_path=None):
         self.x: int = x
         self.text: str = text
-        self.image_path: str = image_path
+        # image_path может быть строкой или списком строк
+        self.image_paths = image_path if isinstance(image_path, list) else ([image_path] if image_path else [])
         self.activated: bool = False
-        self.image: pygame.Surface = None
+        self.images: list[pygame.Surface] = []
 
+        # Сначала загружаем изображения, чтобы знать их количество
+        self._load_images()
+        # Затем рассчитываем размеры с учетом загруженных изображений
         self._calculate_dimensions()
-        self._load_image()
 
     def _calculate_dimensions(self) -> None:
         """Расчёт размеров окна информации."""
@@ -55,20 +58,32 @@ class InfoPoint:
         max_text_width = max(font.size(line)[0] for line in result_lines) if result_lines else 0
         text_height = len(result_lines) * self.LINE_HEIGHT
 
-        self.rect_width = max(max_text_width, self.IMG_WIDTH) + self.PADDING
-        self.rect_width = max(self.rect_width, self.MIN_WIDTH)
+        # Рассчитываем ширину: учитываем текст и количество изображений
+        num_images = len(self.images)
+        if num_images > 0:
+            # Если несколько изображений в ряд, ширина увеличивается
+            images_total_width = num_images * self.IMG_WIDTH + (num_images - 1) * 10
+            self.rect_width = max(max_text_width + self.PADDING, images_total_width + self.PADDING)
+        else:
+            # Только текст - ширина зависит от текста, но не меньше MIN_WIDTH
+            self.rect_width = max(max_text_width + self.PADDING, self.MIN_WIDTH)
         self.rect_height = text_height + 60
 
-        if self.image_path:
+        if num_images > 0:
+            # Высота для изображений (один ряд)
             self.rect_height += self.IMG_HEIGHT + 20
 
-    def _load_image(self) -> None:
-        """Загрузка и масштабирование изображения."""
-        if self.image_path and os.path.exists(self.image_path):
-            self.image = ResourceManager.load_image(
-                self.image_path,
-                (self.IMG_WIDTH, self.IMG_HEIGHT)
-            )
+    def _load_images(self) -> None:
+        """Загрузка и масштабирование изображений."""
+        self.images = []
+        for img_path in self.image_paths:
+            if img_path:
+                img = ResourceManager.load_image(
+                    img_path,
+                    (self.IMG_WIDTH, self.IMG_HEIGHT)
+                )
+                if img:
+                    self.images.append(img)
 
     def check_activation(self, char_x: int, char_rect: pygame.Rect = None) -> None:
         """Проверка активации при приближении персонажа."""
@@ -110,10 +125,16 @@ class InfoPoint:
 
         y_offset = 20
 
-        # Изображение
-        if self.image:
-            img_x = screen_x + (self.rect_width // 2) - (self.image.get_width() // 2)
-            surface.blit(self.image, (img_x, screen_y + y_offset))
+
+        # Изображения (в ряд, по центру)
+        if self.images:
+            num_images = len(self.images)
+            total_images_width = num_images * self.IMG_WIDTH + (num_images - 1) * 10
+            start_x = screen_x + (self.rect_width - total_images_width) // 2
+
+            for i, img in enumerate(self.images):
+                img_x = start_x + i * (self.IMG_WIDTH + 10)
+                surface.blit(img, (img_x, screen_y + y_offset))
             y_offset += self.IMG_HEIGHT + 20
 
         font = pygame.font.Font(None, self.FONT_SIZE)
