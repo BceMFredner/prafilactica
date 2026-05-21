@@ -75,7 +75,7 @@ class NPC:
     def update(self, dt: float) -> None:
         """Обновление анимации."""
         if self.current_animation:
-            self.current_animation.update(int(dt * 1000))
+            self.current_animation.update(int(dt * 400))
 
     def draw(self, surface: pygame.Surface, offset_x: int) -> None:
         """Отрисовка NPC."""

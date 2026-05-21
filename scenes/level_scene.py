@@ -226,9 +226,11 @@ class LevelScene(BaseScene):
 
             # Проверка и активация NPC триггеров
             for npc in self.npcs:
-                if npc.check_trigger(self.character.x, trigger_radius=50):
+                # Включаем speak анимацию только если инфо-точка активна И игрок близко к NPC
+                if point.activated:
                     npc.set_speaking(True)
-                else:
+                # Выключаем speak анимацию если игрок отошел на 500+ пикселей от NPC
+                elif not npc.check_trigger(self.character.x, trigger_radius=400):
                     npc.set_speaking(False)
 
             # Обновление анимаций NPC
@@ -239,8 +241,8 @@ class LevelScene(BaseScene):
     def draw(self) -> None:
             """Отрисовка уровня."""
             self._draw_background()
-            self._draw_npcs()
             self._draw_info_points()
+            self._draw_npcs()
             self._draw_character()
             self._draw_ui()
 
