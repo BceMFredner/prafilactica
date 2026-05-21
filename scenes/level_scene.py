@@ -240,22 +240,32 @@ class LevelScene(BaseScene):
         """Отрисовка циклического фона с параллаксом."""
         # Для режима викторины используем другой фон
         if self.quiz_mode and self._is_quiz_active():
-            # Темно-фиолетовый фон для викторины
-            self.screen.fill((60, 40, 80))
+            # Загружаем и рисуем специальный фон для викторины
+            from config.settings import IMAGES_DIR
+            from pathlib import Path
             
-            # Рисуем декоративные элементы на фоне (силуэты дверей)
-            door_width = 200
-            door_height = 350
-            door_spacing = 100
-            total_width = door_width * 3 + door_spacing * 2
-            start_x = (VIRTUAL_WIDTH - total_width) // 2
-            door_y = GROUND_Y - door_height
-            
-            for i in range(3):
-                x = start_x + i * (door_width + door_spacing)
-                # Тень за дверью
-                shadow_rect = pygame.Rect(x + 10, door_y + 10, door_width, door_height)
-                pygame.draw.rect(self.screen, (40, 30, 60), shadow_rect, border_radius=15)
+            quiz_bg_path = IMAGES_DIR / "quiz_background.png"
+            if quiz_bg_path.exists():
+                quiz_bg = pygame.image.load(str(quiz_bg_path)).convert_alpha()
+                quiz_bg = pygame.transform.scale(quiz_bg, (VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
+                self.screen.blit(quiz_bg, (0, 0))
+            else:
+                # Резервный вариант - темно-фиолетовый фон
+                self.screen.fill((60, 40, 80))
+                
+                # Рисуем декоративные элементы на фоне (силуэты дверей)
+                door_width = 200
+                door_height = 350
+                door_spacing = 100
+                total_width = door_width * 3 + door_spacing * 2
+                start_x = (VIRTUAL_WIDTH - total_width) // 2
+                door_y = GROUND_Y - door_height
+                
+                for i in range(3):
+                    x = start_x + i * (door_width + door_spacing)
+                    # Тень за дверью
+                    shadow_rect = pygame.Rect(x + 10, door_y + 10, door_width, door_height)
+                    pygame.draw.rect(self.screen, (40, 30, 60), shadow_rect, border_radius=15)
         elif self.bg_image and self.camera:
             # Позиция фона зависит от позиции камеры с эффектом параллакса
             bg_offset = -(self.camera.x * PARALLAX_SPEED) % self.bg_width
