@@ -66,7 +66,7 @@ class QuizNPC:
                 skip_frames=0,
                 loop=True
             )
-            self.animation = TextureManager.load_gif_animation(gif_path, "quiz_npc", anim_config)
+            self.animation = TextureManager.load_gif_animation(gif_path, "ktoto_idle", anim_config)
             self.animation.play(reset=True)
             self.texture_mode = True
         except Exception as e:
@@ -193,7 +193,7 @@ class QuizScene(BaseScene):
         
         # Создание NPC
         self.npc = QuizNPC(960, GROUND_Y)
-        self.npc.load_animation("assets/images/quiz_npc.gif")
+        self.npc.load_animation("assets/images/ktoto_idle.gif")
         
         # Создание дверей
         self._create_doors()
@@ -207,7 +207,7 @@ class QuizScene(BaseScene):
         from pathlib import Path
         from config.settings import IMAGES_DIR
         
-        quiz_bg_path = IMAGES_DIR / "quiz_background.png"
+        quiz_bg_path = IMAGES_DIR / "backgroundquiz.png"
         if quiz_bg_path.exists():
             self.bg_image = pygame.image.load(str(quiz_bg_path)).convert()
             self.bg_image = pygame.transform.scale(self.bg_image, (VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
