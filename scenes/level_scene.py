@@ -224,13 +224,16 @@ class LevelScene(BaseScene):
         for point in self.info_points:
             point.check_activation(self.character.x, self.character.rect)
 
-            # Проверка и активация NPC триггеров
+            # Обновление состояния NPC
             for npc in self.npcs:
-                # Включаем speak анимацию только если инфо-точка активна И игрок близко к NPC
-                if point.activated:
+                # Проверяем, находится ли игрок близко к NPC (в пределах 400 пикселей)
+                is_player_near = npc.check_trigger(self.character.x, trigger_radius=350)
+
+                # Включаем speak анимацию только если игрок близко к NPC (< 400px)
+                if is_player_near:
                     npc.set_speaking(True)
-                # Выключаем speak анимацию если игрок отошел на 500+ пикселей от NPC
-                elif not npc.check_trigger(self.character.x, trigger_radius=400):
+                else:
+                    # Игрок отошел дальше 400px - idle анимация
                     npc.set_speaking(False)
 
             # Обновление анимаций NPC
