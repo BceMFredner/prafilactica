@@ -146,8 +146,8 @@ class SettingsScene(BaseScene):
             width=button_width,
             height=button_height,
             text="Авторы",
-            color=Colors.GOLD,
-            hover_color=(200, 170, 0),
+            color=Colors.DARK_BLUE,
+            hover_color=(0, 0, 0, 50),
             font_size=50
         )
 
