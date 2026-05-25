@@ -166,18 +166,49 @@ class LevelScene(BaseScene):
                     return
                 if event.key == pygame.K_SPACE and not self._is_quiz_active():
                     self.character.jump()
+                    
+                # Обработка взаимодействия с клавиатурой в режиме викторины
+                if self._is_quiz_active():
+                    key_name = pygame.key.name(event.key)
+                    if self.quiz.handle_interaction(self.character.x, self.character.rect.y, key_name):
+                        # Ответ выбран
+                        pass  # Логика перехода обрабатывается в update через проверку answered
 
-            # Обработка викторины
+            # Обработка викторины мышью (для обратной совместимости)
             if self._is_quiz_active() and event.type == pygame.MOUSEBUTTONDOWN:
-                # Преобразуем позицию клика в виртуальные координаты
                 virtual_pos = self.game.get_virtual_mouse_pos()
                 if self.quiz.handle_click(virtual_pos):
-                    if not self.quiz.next_question():
-                        self.game.switch_scene("menu")
+                    pass  # Логика перехода обрабатывается в update через проверку answered
 
     def update(self, dt: float) -> None:
         """Обновление логики уровня."""
-        if not self.character or self._is_quiz_active():
+        if not self.character:
+            return
+            
+        if self._is_quiz_active():
+            # Если викторина активна и ответ дан, обрабатываем переход
+            if self.quiz.answered:
+                # Ждем немного перед переходом (можно добавить таймер)
+                import time
+                if not hasattr(self, '_quiz_answer_time'):
+                    self._quiz_answer_time = time.time()
+                
+                if time.time() - self._quiz_answer_time > 1.5:  # 1.5 секунды задержка
+                    delattr(self, '_quiz_answer_time')
+                    
+                    if self.quiz.selected_idx == self.quiz.correct_idx:
+                        # Правильный ответ - переходим к следующему вопросу
+                        if not self.quiz.next_question():
+                            self.game.switch_scene("menu")
+                        else:
+                            # Сбрасываем состояние для нового вопроса
+                            self.quiz.show_question = False
+                            self.character.x = 100  # Возвращаем персонажа в начало
+                            self.camera.update(self.character.x)
+                    else:
+                        # Неправильный ответ - сбрасываем для повторной попытки
+                        self.quiz.answered = False
+                        self.quiz.selected_idx = -1
             return
 
         # Управление
@@ -254,7 +285,35 @@ class LevelScene(BaseScene):
 
     def _draw_background(self) -> None:
         """Отрисовка циклического фона с параллаксом."""
-        if self.bg_image and self.camera:
+        # Для режима викторины используем другой фон
+        if self.quiz_mode and self._is_quiz_active():
+            # Загружаем и рисуем специальный фон для викторины
+            from config.settings import IMAGES_DIR
+            from pathlib import Path
+            
+            quiz_bg_path = IMAGES_DIR / "quiz_background.png"
+            if quiz_bg_path.exists():
+                quiz_bg = pygame.image.load(str(quiz_bg_path)).convert_alpha()
+                quiz_bg = pygame.transform.scale(quiz_bg, (VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
+                self.screen.blit(quiz_bg, (0, 0))
+            else:
+                # Резервный вариант - темно-фиолетовый фон
+                self.screen.fill((60, 40, 80))
+                
+                # Рисуем декоративные элементы на фоне (силуэты дверей)
+                door_width = 200
+                door_height = 350
+                door_spacing = 100
+                total_width = door_width * 3 + door_spacing * 2
+                start_x = (VIRTUAL_WIDTH - total_width) // 2
+                door_y = GROUND_Y - door_height
+                
+                for i in range(3):
+                    x = start_x + i * (door_width + door_spacing)
+                    # Тень за дверью
+                    shadow_rect = pygame.Rect(x + 10, door_y + 10, door_width, door_height)
+                    pygame.draw.rect(self.screen, (40, 30, 60), shadow_rect, border_radius=15)
+        elif self.bg_image and self.camera:
             # Позиция фона зависит от позиции камеры с эффектом параллакса
             bg_offset = -(self.camera.x * PARALLAX_SPEED) % self.bg_width
 

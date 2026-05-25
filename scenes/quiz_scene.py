@@ -1,0 +1,679 @@
+import pygame
+from typing import List, Optional, Tuple
+from scenes.base_scene import BaseScene
+from entities.character import Character
+from core.camera import Camera
+from core.animation import Animation, AnimationConfig, TextureManager
+from config.settings import (
+    VIRTUAL_WIDTH, VIRTUAL_HEIGHT, GROUND_Y, Colors,
+    QUIZ_QUESTIONS, PLAYER_SIZE, LEVEL_CONFIGS
+)
+from utils.resources import ResourceManager
+import random
+import time
+
+
+class QuizDoor:
+    """Дверь с вариантом ответа."""
+
+    def __init__(self, x: int, y: int, width: int, height: int, answer_index: int):
+        self.x = x  # Позиция в мире
+        self.y = y
+        self.rect = pygame.Rect(x, y, width, height)
+        self.answer_index = answer_index
+        self.interaction_rect = pygame.Rect(
+            x, y, width, height+200
+        )
+        self.text_visible = False
+        self.door_texture: Optional[pygame.Surface] = None
+        self.visible = True  # Видима ли дверь (для анимации открытия)
+
+    def load_texture(self, texture_path: str) -> None:
+        """Загрузка текстуры двери."""
+        try:
+            self.door_texture = TextureManager.load_texture(texture_path, size=(self.rect.width, self.rect.height))
+        except Exception as e:
+            print(f"Не удалось загрузить текстуру двери: {e}")
+            self.door_texture = None
+
+    def draw(self, surface: pygame.Surface, is_correct: bool = False, is_wrong: bool = False) -> None:
+        """Отрисовка двери без смещения (для UI)."""
+        self._draw_internal(surface, self.rect, is_correct, is_wrong)
+
+    def draw_with_offset(self, surface: pygame.Surface, offset: int, is_correct: bool = False, is_wrong: bool = False) -> None:
+        """Отрисовка двери со смещением камеры (привязка к миру)."""
+        if not self.visible:
+            return
+        offset_rect = pygame.Rect(
+            self.rect.x + offset,
+            self.rect.y,
+            self.rect.width,
+            self.rect.height
+        )
+        self._draw_internal(surface, offset_rect, is_correct, is_wrong)
+
+    def _draw_internal(self, surface: pygame.Surface, rect: pygame.Rect, is_correct: bool, is_wrong: bool) -> None:
+        """Внутренний метод отрисовки."""
+        if self.door_texture:
+            # Рисуем текстуру двери
+            surface.blit(self.door_texture, (rect.x, rect.y))
+
+            # Подсветка для правильного/неправильного варианта
+            if is_correct:
+                overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+                overlay.fill((46, 204, 113, 100))  # Зеленый полупрозрачный
+                surface.blit(overlay, (rect.x, rect.y))
+            elif is_wrong:
+                overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+                overlay.fill((231, 76, 60, 100))  # Красный полупрозрачный
+                surface.blit(overlay, (rect.x, rect.y))
+
+        else:
+            # Fallback если текстура не загружена
+            if is_correct:
+                color = Colors.GREEN
+            elif is_wrong:
+                color = Colors.RED
+            else:
+                color = Colors.DARK_BLUE
+
+            pygame.draw.rect(surface, color, rect, border_radius=15)
+            pygame.draw.rect(surface, Colors.WHITE, rect, 3, border_radius=15)
+
+
+    def can_interact(self, player_x: int) -> bool:
+        """Проверка возможности взаимодействия (использует мировые координаты)."""
+        return self.interaction_rect.collidepoint(player_x, GROUND_Y - 100)
+
+
+class QuizNPC:
+    """NPC который задает вопросы с GIF анимацией."""
+
+    def __init__(self, x: int, y: int):
+        self.x = x
+        self.y = y
+        self.rect = pygame.Rect(x - 128, y - 512, 256, 512)
+        self.interaction_radius = 200
+        self.animation: Optional[Animation] = None
+        self.texture_mode = False
+
+    def load_animation(self, gif_path: str) -> None:
+        """Загрузка GIF анимации для NPC."""
+        try:
+            anim_config = AnimationConfig(
+                frame_range=(0, 7),
+                frame_duration=200,
+                size=(512, 512),
+                skip_frames=0,
+                loop=True
+            )
+            self.animation = TextureManager.load_gif_animation(gif_path, "ktoto_idle", anim_config)
+            self.animation.play(reset=True)
+            self.texture_mode = True
+        except Exception as e:
+            print(f"Не удалось загрузить анимацию NPC: {e}")
+            self.texture_mode = False
+
+    def update_animation(self, dt: float) -> None:
+        """Обновление анимации."""
+        if self.animation and self.texture_mode:
+            self.animation.update(int(dt * 1000))
+
+    def draw(self, surface: pygame.Surface) -> None:
+        """Отрисовка NPC без смещения."""
+        self._draw_internal(surface, self.x, self.y)
+
+    def draw_with_offset(self, surface: pygame.Surface, offset: int) -> None:
+        """Отрисовка NPC со смещением камеры (привязка к миру)."""
+        world_x = self.x + offset
+        self._draw_internal(surface, world_x, self.y)
+
+    def _draw_internal(self, surface: pygame.Surface, draw_x: int, draw_y: int) -> None:
+        """Внутренний метод отрисовки NPC."""
+        if self.texture_mode and self.animation:
+            frame = self.animation.get_current_frame()
+            if frame:
+                frame_x = draw_x - frame.get_width() // 2
+                frame_y = draw_y - frame.get_height()
+                surface.blit(frame, (frame_x, frame_y))
+        else:
+            body_rect = pygame.Rect(draw_x - 40, draw_y - 150, 80, 150)
+            pygame.draw.rect(surface, Colors.PURPLE, body_rect, border_radius=20)
+            head_pos = (draw_x, draw_y - 170)
+            pygame.draw.circle(surface, Colors.SKIN, head_pos, 30)
+            pygame.draw.circle(surface, Colors.BLACK, (draw_x - 10, draw_y - 175), 5)
+            pygame.draw.circle(surface, Colors.BLACK, (draw_x + 10, draw_y - 175), 5)
+
+        font = pygame.font.Font(None, 28)
+        text = font.render("[E] Говорить", True, Colors.WHITE)
+        text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
+        text_bg.fill((0, 0, 0, 150))
+        surface.blit(text_bg, (draw_x - text.get_width() // 2 - 10, draw_y - 540))
+        surface.blit(text, (draw_x - text.get_width() // 2, draw_y - 535))
+
+    def can_interact(self, player_x: int, player_y: int) -> bool:
+        """Проверка расстояния для взаимодействия."""
+        distance = abs(player_x - self.x)
+        return distance < self.interaction_radius
+
+
+class QuizScene(BaseScene):
+    """Отдельная сцена для викторины."""
+
+    def __init__(self, game):
+        super().__init__(game)
+
+        self.character: Optional[Character] = None
+        self.camera: Optional[Camera] = None
+        self.bg_image: Optional[pygame.Surface] = None
+        self.bg_width: int = 0
+        self.level_width: int = 0
+
+        # Элементы викторины
+        self.npc: Optional[QuizNPC] = None
+        self.doors: List[QuizDoor] = []
+
+        # Состояние викторины
+        self.questions = QUIZ_QUESTIONS
+        self.current_idx: int = 0
+        self.active: bool = False
+        self.answered: bool = False
+        self.selected_idx: int = -1
+        self.correct_idx: int = -1
+        self.selected_door: Optional[QuizDoor] = None
+
+        self.show_question: bool = False
+        self.question_text: str = ""
+        self.door_answers: List[int] = []
+
+        self._quiz_answer_time: float = 0
+
+        # Жизни игрока
+        self.lives: int = 3
+        self.max_lives: int = 3
+
+        # Анимации взаимодействия с дверью
+        self.door_interaction_state: str = "none"  # none, approaching, bumping, entering, exiting
+        self._interaction_timer: float = 0
+        self._door_animation_start_x: int = 0
+        self._camera_transition: bool = False
+        self._camera_target_x: float = 0
+        self._camera_transition_progress: float = 0
+
+        self.debug_mode: bool = False
+
+    def on_enter(self, level_name: str = "quiz") -> None:
+        """Инициализация сцены викторины."""
+        config = LEVEL_CONFIGS.get(level_name, LEVEL_CONFIGS["quiz"])
+
+        self.level_width = config["width"]
+
+        # Персонаж игрока
+        self.character = Character(100, GROUND_Y - 80)
+
+        # Загрузка анимаций игрока
+        idle_config = AnimationConfig(
+            frame_range=(0, 3),
+            frame_duration=300,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=True
+        )
+        self.character.load_animation_from_gif(
+            "assets/images/pasha_idle.gif",
+            "idle",
+            idle_config
+        )
+
+        walk_config = AnimationConfig(
+            frame_range=(0, 5),
+            frame_duration=210,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=True
+        )
+        self.character.load_animation_from_gif(
+            "assets/images/pasha_walk.gif",
+            "walk",
+            walk_config
+        )
+
+        jump_config = AnimationConfig(
+            frame_range=(3, 6),
+            frame_duration=250,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=False
+        )
+        self.character.load_animation_from_gif(
+            "assets/images/pasha_jump.gif",
+            "jump",
+            jump_config
+        )
+
+        self.character.set_animation("idle")
+        self.character.set_texture_mode(True)
+
+        # Камера - ограничиваем уровнем ширины фона
+        self.camera = Camera(VIRTUAL_WIDTH, self.level_width, 0.3)
+
+        # Загрузка фона викторины
+        self._load_background()
+
+        # Создание NPC
+        self.npc = QuizNPC(500, GROUND_Y)
+        self.npc.load_animation("assets/images/ktoto_idle.gif")
+
+        # Создание дверей
+        self._create_doors()
+
+        # Инициализация первого вопроса
+        self.active = True
+        self._start_question(0)
+
+    def _load_background(self) -> None:
+        """Загрузка фона викторины - одно фото, масштабированное только по высоте."""
+        from pathlib import Path
+        from config.settings import IMAGES_DIR
+
+        quiz_bg_path = IMAGES_DIR / "backgroundquiz_nodoors.png"
+        if quiz_bg_path.exists():
+            original_bg = pygame.image.load(str(quiz_bg_path)).convert()
+            # Масштабируем ТОЛЬКО по высоте до VIRTUAL_HEIGHT, сохраняя пропорции
+            scale_factor = VIRTUAL_HEIGHT / original_bg.get_height()
+            new_width = int(original_bg.get_width() * scale_factor)
+            self.bg_image = pygame.transform.scale(original_bg, (new_width, VIRTUAL_HEIGHT))
+            self.bg_width = new_width
+            # Уровень равен ширине масштабированного фона - камера не уходит за границы
+            self.level_width = self.bg_width
+        else:
+            self.bg_image = None
+            self.bg_width = VIRTUAL_WIDTH
+            self.level_width = VIRTUAL_WIDTH
+
+    def _create_doors(self) -> None:
+        """Создание 3 дверей на сцене."""
+        door_width = 270
+        door_height = door_width*2 - 12
+        door_spacing = 100
+        total_width = door_width * 3 + door_spacing * 2
+        start_x = 1094
+        door_y = GROUND_Y - 638
+
+        self.doors = []
+        for i in range(3):
+            x = start_x + i * (door_width + door_spacing)
+            if i==1:
+                door = QuizDoor(x+4, door_y, door_width, door_height, i)
+            else:
+                door = QuizDoor(x, door_y, door_width, door_height, i)
+            door.load_texture("assets/images/door.png")
+            self.doors.append(door)
+
+    def _start_question(self, idx: int) -> None:
+        """Начало нового вопроса."""
+        self.current_idx = idx
+        self.answered = False
+        self.selected_idx = -1
+        self.correct_idx = self.questions[idx]["ans"]
+        self.show_question = False
+        self._quiz_answer_time = 0
+        self.selected_door = None
+        self.door_interaction_state = "none"
+
+        # Восстанавливаем видимость всех дверей
+        for door in self.doors:
+            door.text_visible = False
+            door.visible = True
+
+        # Распределение ответов по дверям (3 из 4 вариантов)
+        all_indices = [0, 1, 2, 3]
+        self.door_answers = random.sample(all_indices, 3)
+
+        for i, door in enumerate(self.doors):
+            door.answer_index = self.door_answers[i]
+
+    def handle_events(self, events: List[pygame.event]) -> None:
+        """Обработка событий."""
+        for event in events:
+            if event.type == pygame.QUIT:
+                self.game.running = False
+                return
+
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self.game.switch_scene("menu")
+                    return
+
+                # Дебаг режим (F1) как в level_scene
+                if event.key == pygame.K_F1:
+                    self.debug_mode = not self.debug_mode
+                    return
+
+                if event.key == pygame.K_SPACE:
+                    self.character.jump()
+
+                # Обработка взаимодействия
+                if event.key == pygame.K_e:
+                    self._handle_interaction('e')
+
+    def _handle_interaction(self, key: str) -> None:
+        """Обработка взаимодействия с NPC и дверями."""
+        player_x = self.character.x
+        player_y = self.character.rect.y
+
+        # Взаимодействие с NPC
+        if key == 'e' and self.npc and self.npc.can_interact(player_x, player_y):
+            if not self.show_question:
+                self.show_question = True
+                q = self.questions[self.current_idx]
+                self.question_text = q['q']
+                for door in self.doors:
+                    door.text_visible = True
+
+        # Взаимодействие с дверями - запуск анимации
+        if self.show_question and not self.answered and self.door_interaction_state == "none":
+            for door in self.doors:
+                if key == 'e' and door.can_interact(player_x):
+                    self.selected_idx = door.answer_index
+                    self.selected_door = door
+                    self.answered = True
+                    self._interaction_timer = time.time()
+
+                    # Определяем правильность выбора и запускаем соответствующую анимацию
+                    if self.selected_idx == self.correct_idx:
+                        # Правильный выбор - начинаем подход к двери
+                        self.door_interaction_state = "approaching"
+                        self._door_animation_start_x = self.character.x
+                    else:
+                        # Неправильный выбор - отнимаем жизнь и запускаем анимацию врезания
+                        self.lives -= 1
+                        self.door_interaction_state = "bumping"
+                        self._door_animation_start_x = self.character.x
+
+                        if self.lives <= 0:
+                            # Если жизни кончились - переход в меню
+                            self.game.switch_scene("menu")
+
+    def update(self, dt: float) -> None:
+        """Обновление логики сцены."""
+        if not self.character:
+            return
+
+        # Обновление анимации NPC
+        if self.npc:
+            self.npc.update_animation(dt)
+
+        # Управление персонажем - блокируем во время анимации взаимодействия
+        if self.door_interaction_state == "none":
+            keys = pygame.key.get_pressed()
+            is_moving = keys[pygame.K_RIGHT] or keys[pygame.K_d] or keys[pygame.K_LEFT] or keys[pygame.K_a]
+
+            if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+                self.character.move(1)
+            if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+                self.character.move(-1)
+
+            # Физика
+            self.character.update()
+            # Ограничиваем персонажа пределами уровня (ширина фона)
+            self.character.constrain_position(0, self.level_width)
+
+            # Переключение анимаций игрока
+            if not self.character.on_ground:
+                if self.character.current_animation != self.character.get_animation("jump"):
+                    self.character.set_animation("jump", reset=True)
+            elif is_moving:
+                if self.character.current_animation != self.character.get_animation("walk"):
+                    self.character.set_animation("walk", reset=False)
+            else:
+                if self.character.current_animation != self.character.get_animation("idle"):
+                    self.character.set_animation("idle", reset=False)
+
+            # Обновление анимации игрока
+            if hasattr(self.character, 'current_animation') and self.character.current_animation:
+                self.character.current_animation.update(int(dt * 1000))
+
+        # Обработка анимации взаимодействия с дверью
+        self._update_door_interaction(dt)
+
+        # Обновление камеры
+        if not self._camera_transition:
+            self.camera.update(self.character.x)
+        else:
+            # Плавный переход камеры
+            self._camera_transition_progress += dt * 2  # 2 секунды на переход
+            if self._camera_transition_progress >= 1:
+                self._camera_transition_progress = 1
+                self._camera_transition = False
+                self.camera.x = int(self._camera_target_x)
+            else:
+                # Интерполяция позиции камеры
+                start_cam_x = self.camera.x
+                self.camera.x = int(start_cam_x + (self._camera_target_x - start_cam_x) * self._camera_transition_progress)
+
+    def _update_door_interaction(self, dt: float) -> None:
+        """Обновление состояния взаимодействия с дверью."""
+        if self.door_interaction_state == "none" or not self.selected_door:
+            return
+
+        elapsed = time.time() - self._interaction_timer
+
+        if self.door_interaction_state == "approaching":
+            # Персонаж идет к двери (0.5 сек)
+            if elapsed < 0.5:
+                progress = elapsed / 0.5
+                target_x = self.selected_door.rect.centerx
+                self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x) * progress)
+                self.character.set_animation("walk", reset=False)
+                if hasattr(self.character, 'current_animation') and self.character.current_animation:
+                    self.character.current_animation.update(int(dt * 1000))
+            else:
+                # Дошел до двери - начинаем входить
+                self.character.x = self.selected_door.rect.centerx - self.character.rect.width // 2
+                self.door_interaction_state = "entering"
+                self._interaction_timer = time.time()
+
+        elif self.door_interaction_state == "entering":
+            # Персонаж заходит в дверь (поднимается вверх и исчезает) - 0.8 сек
+            if elapsed < 0.8:
+                progress = elapsed / 0.8
+                # Двигаем персонажа вверх и немного вперед в дверь
+                self.character.rect.y = int((GROUND_Y - 80) - progress * 200)
+            else:
+                # Персонаж исчез - скрываем дверь
+                self.selected_door.visible = False
+                self.door_interaction_state = "exiting"
+                self._interaction_timer = time.time()
+
+        elif self.door_interaction_state == "exiting":
+            # Камера плавно переходит на стартовую точку, персонаж появляется снизу
+            if not self._camera_transition:
+                self._camera_transition = True
+                self._camera_target_x = 100  # Позиция старта
+                self._camera_transition_progress = 0
+
+            if elapsed < 1.5:
+                progress = elapsed / 1.5
+                # Персонаж появляется снизу экрана на стартовой позиции
+                self.character.x = 100
+                # Вычисляем Y позицию - от низа экрана до нормальной позиции
+                exit_progress = min(1, progress * 2)  # Быстрее появляется
+                self.character.rect.y = int(GROUND_Y + 400 - exit_progress * 480)
+            else:
+                # Анимация завершена - переходим к следующему вопросу
+                self.character.rect.y = GROUND_Y - 80
+                next_idx = self.current_idx + 1
+                if next_idx >= len(self.questions):
+                    self.game.switch_scene("menu")
+                else:
+                    self._start_question(next_idx)
+
+        elif self.door_interaction_state == "bumping":
+            # Неправильный выбор - персонаж врезается в дверь
+            target_x = self.selected_door.rect.x - self.character.rect.width - 10
+            if elapsed < 0.3:
+                # Быстрое движение к двери
+                progress = elapsed / 0.3
+
+                self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x) * progress)
+                self.character.set_animation("walk", reset=False)
+                if hasattr(self.character, 'current_animation') and self.character.current_animation:
+                    self.character.current_animation.update(int(dt * 1000))
+            elif elapsed < 0.6:
+                # Удар и отскок
+                bump_progress = (elapsed - 0.3) / 0.3
+                # Небольшой отскок назад
+                retreat_x = target_x - 30 * bump_progress
+                self.character.x = int(retreat_x)
+            else:
+                # Возврат в нормальное состояние
+                self.character.rect.y = GROUND_Y - 80
+                self.door_interaction_state = "none"
+                self.answered = False
+                self.selected_idx = -1
+                self.selected_door = None
+
+    def draw(self) -> None:
+        """Отрисовка сцены."""
+        # Смещение для отрисовки объектов мира (фон, двери, NPC привязаны к миру)
+        offset = -self.camera.x if self.camera else 0
+
+        # Фон - одно изображение без цикличности, двигается вместе с камерой
+        if self.bg_image:
+            # Рисуем фон со смещением камеры (привязан к миру, двигается влево когда игрок идет вправо)
+            self.screen.blit(self.bg_image, (offset, 0))
+        else:
+            self.screen.fill((60, 40, 80))
+
+        # Двери (рисуем со смещением камеры, привязаны к фону)
+        for i, door in enumerate(self.doors):
+            is_correct = self.answered and door.answer_index == self.correct_idx
+            is_wrong = self.answered and door.answer_index == self.selected_idx and door.answer_index != self.correct_idx
+            # Создаем временный rect со смещением для отрисовки
+            door.draw_with_offset(self.screen, offset, is_correct, is_wrong)
+
+            # Текст ответа над дверью
+            if self.show_question and door.text_visible:
+                q = self.questions[self.current_idx]
+                answer_text = q['opts'][door.answer_index]
+                font = pygame.font.Font(None, 32)
+                text = font.render(answer_text, True, Colors.WHITE)
+                text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
+                text_bg.fill((0, 0, 0, 150))
+                door_center_x = door.rect.centerx + offset
+                self.screen.blit(text_bg, (door_center_x - text.get_width() // 2 - 10, door.rect.top - 40))
+                self.screen.blit(text, (door_center_x - text.get_width() // 2, door.rect.top - 35))
+
+        # NPC
+        if self.npc:
+            self.npc.draw_with_offset(self.screen, offset)
+
+        # Вопрос внизу экрана
+        if self.show_question:
+            self._draw_question_ui()
+
+        # Отрисовка персонажа
+
+        self.character.draw_shadow(self.screen, offset)
+        self.character.draw(self.screen, offset)
+
+        if self.debug_mode:
+            self._draw_debug()
+
+    def _draw_debug(self) -> None:
+        """Отрисовка дебаг информации (хитбоксы, границы)."""
+        offset = -self.camera.x if self.camera else 0
+
+        # Хитбокс персонажа
+        debug_rect = pygame.Rect(self.character.rect.x + offset,
+                                 self.character.rect.y,
+                                 self.character.rect.width,
+                                 self.character.rect.height)
+        pygame.draw.rect(self.screen, Colors.RED, debug_rect, 2)
+
+        # Линия направления взгляда
+        from config.settings import CHARACTER_BODY_WIDTH
+        center_x = self.character.rect.centerx + offset
+        center_y = self.character.rect.centery
+        direction_end_x = center_x + (CHARACTER_BODY_WIDTH * self.character.direction)
+        pygame.draw.line(self.screen, Colors.GREEN,
+                         (center_x, center_y),
+                         (direction_end_x, center_y), 3)
+
+        # Хитбокс пола (линия земли)
+        pygame.draw.line(self.screen, Colors.BLUE,
+                         (0, GROUND_Y),
+                         (VIRTUAL_WIDTH, GROUND_Y), 3)
+
+        # Подпись для пола
+        font = pygame.font.Font(None, 24)
+        ground_label = font.render("GROUND HITBOX", True, Colors.BLUE)
+        self.screen.blit(ground_label, (10, GROUND_Y - 25))
+
+        # Границы уровня
+        left_boundary = pygame.Rect(0 + offset, 0, 5, VIRTUAL_HEIGHT)
+        right_boundary = pygame.Rect(self.level_width + offset, 0, 5, VIRTUAL_HEIGHT)
+        pygame.draw.rect(self.screen, Colors.YELLOW, left_boundary)
+        pygame.draw.rect(self.screen, Colors.YELLOW, right_boundary)
+
+        # Инфо о позиции
+        pos_text = font.render(f"Player: {self.character.x} | Cam: {int(self.camera.x)} | Level: {self.level_width}",
+                               True, Colors.WHITE)
+        self.screen.blit(pos_text, (10, 10))
+
+        # Хитбоксы дверей
+        for door in self.doors:
+            door_rect = pygame.Rect(door.rect.x + offset, door.rect.y, door.rect.width, door.rect.height)
+            pygame.draw.rect(self.screen, Colors.PURPLE, door_rect, 2)
+
+            interaction_rect = pygame.Rect(door.interaction_rect.x + offset, door.interaction_rect.y,
+                                           door.interaction_rect.width, door.interaction_rect.height)
+            pygame.draw.rect(self.screen, Colors.ORANGE, interaction_rect, 1)
+
+        # Хитбокс NPC
+        if self.npc:
+            npc_rect = pygame.Rect(self.npc.rect.x + offset, self.npc.rect.y,
+                                   self.npc.rect.width, self.npc.rect.height)
+            pygame.draw.rect(self.screen, Colors.PURPLE, npc_rect, 2)
+
+    def _draw_question_ui(self) -> None:
+        """Отрисовка интерфейса вопроса."""
+        q_font = pygame.font.Font(None, 48)
+        q_text = q_font.render(self.question_text, True, Colors.WHITE)
+
+        bg_height = 100
+        bg_rect = pygame.Rect(0, VIRTUAL_HEIGHT - bg_height - 20, VIRTUAL_WIDTH, bg_height)
+        pygame.draw.rect(self.screen, Colors.DARK_BLUE, bg_rect, border_radius=15)
+        pygame.draw.rect(self.screen, Colors.WHITE, bg_rect, 3, border_radius=15)
+
+        self.screen.blit(q_text, (VIRTUAL_WIDTH // 2 - q_text.get_width() // 2,
+                                  VIRTUAL_HEIGHT - bg_height + 10))
+
+        # Отрисовка жизней
+        lives_font = pygame.font.Font(None, 36)
+        lives_text = f"Жизни: {'❤' * self.lives}{'♡' * (self.max_lives - self.lives)}"
+        lives_render = lives_font.render(lives_text, True, Colors.RED)
+        self.screen.blit(lives_render, (20, VIRTUAL_HEIGHT - bg_height - 50))
+
+        if not self.answered:
+            hint_font = pygame.font.Font(None, 32)
+            hint = hint_font.render("Подойди к двери и нажми [E]", True, Colors.GRAY)
+            self.screen.blit(hint, (VIRTUAL_WIDTH // 2 - hint.get_width() // 2,
+                                    VIRTUAL_HEIGHT - 40))
+        else:
+            result_font = pygame.font.Font(None, 36)
+            if self.door_interaction_state == "bumping":
+                result = result_font.render("Неправильно! -1 жизнь", True, Colors.RED)
+            elif self.selected_idx == self.correct_idx and self.door_interaction_state != "none":
+                result = result_font.render("Правильно! Переход на следующий уровень...", True, Colors.GREEN)
+            else:
+                result = result_font.render("Обработка...", True, Colors.GRAY)
+            self.screen.blit(result, (VIRTUAL_WIDTH // 2 - result.get_width() // 2,
+                                      VIRTUAL_HEIGHT - 120))
+
+        # Индикатор дебаг режима
+        font = pygame.font.Font(None, 36)
+        debug_text = font.render("DEBUG: ON" if self.debug_mode else "DEBUG: OFF",
+                                 True, Colors.RED if self.debug_mode else Colors.GRAY)
+        self.screen.blit(debug_text, (VIRTUAL_WIDTH - 150, 10))
