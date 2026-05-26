@@ -1,5 +1,5 @@
 import pygame
-from typing import List, Optional, Tuple
+from typing import List, Optional
 from scenes.base_scene import BaseScene
 from entities.character import Character
 from core.camera import Camera
@@ -8,7 +8,6 @@ from config.settings import (
     VIRTUAL_WIDTH, VIRTUAL_HEIGHT, GROUND_Y, Colors,
     QUIZ_QUESTIONS, PLAYER_SIZE, LEVEL_CONFIGS
 )
-from utils.resources import ResourceManager
 import random
 import time
 
@@ -27,6 +26,8 @@ class QuizDoor:
         self.text_visible = False
         self.door_texture: Optional[pygame.Surface] = None
         self.visible = True  # Видима ли дверь (для анимации открытия)
+        # Невидимый прямоугольник над дверью для эффекта вхождения персонажа
+        self.occluder_rect = pygame.Rect(x, y - 200, width, 200)  # Над дверью
 
     def load_texture(self, texture_path: str) -> None:
         """Загрузка текстуры двери."""
@@ -277,7 +278,7 @@ class QuizScene(BaseScene):
         )
 
         interact_config = AnimationConfig(
-            frame_range=(0, 7),
+            frame_range=(0, 8),
             frame_duration=200,
             size=PLAYER_SIZE,
             skip_frames=0,
@@ -290,7 +291,7 @@ class QuizScene(BaseScene):
         )
 
         bump_config = AnimationConfig(
-            frame_range=(0, 7),
+            frame_range=(0, 15),
             frame_duration=150,
             size=PLAYER_SIZE,
             skip_frames=0,
@@ -335,7 +336,6 @@ class QuizScene(BaseScene):
 
     def _load_background(self) -> None:
         """Загрузка фона викторины - одно фото, масштабированное только по высоте."""
-        from pathlib import Path
         from config.settings import IMAGES_DIR
 
         quiz_bg_path = IMAGES_DIR / "backgroundquiz_nodoors.png"
@@ -370,6 +370,8 @@ class QuizScene(BaseScene):
             else:
                 door = QuizDoor(x, door_y, door_width, door_height, i)
             door.load_texture("assets/images/door.png")
+            # Обновляем позицию occluder после создания двери
+            door.occluder_rect = pygame.Rect(door.x, door_y - 200, door_width, 200)
             self.doors.append(door)
 
     def _start_question(self, idx: int) -> None:
@@ -544,39 +546,57 @@ class QuizScene(BaseScene):
             
             # Проверяем, закончилась ли анимация
             if not self.interact_anim.is_playing and self.interact_anim.current_frame >= len(self.interact_anim.frames) - 1:
-                # Анимация завершена - скрываем дверь и переходим к выходу
-                self.selected_door.visible = False
-                self.door_interaction_state = "exiting"
+                # Анимация завершена - переходим к вхождению в дверь
+                self.door_interaction_state = "entering"
                 self._interaction_timer = time.time()
-                # Возвращаем анимацию walk_up для выхода
+                # Возвращаем анимацию walk_up для входа в дверь
                 self.walk_up_anim.play(reset=True)
 
         elif self.door_interaction_state == "entering":
-            # Персонаж заходит в дверь (поднимается вверх и исчезает) - 0.8 сек
-            if elapsed < 0.8:
-                progress = elapsed / 0.8
-                # Двигаем персонажа вверх и немного вперед в дверь
-                self.character.rect.y = int((GROUND_Y - 80) - progress * 200)
+            # Персонаж заходит в дверь (поднимается вверх и исчезает за невидимым прямоугольником)
+            door_top_y = self.selected_door.rect.top
+            character_bottom_y = GROUND_Y  # Начальная позиция ног персонажа
+
+            # Вычисляем расстояние до верха двери
+            distance_to_door_top = character_bottom_y - door_top_y
+
+            if elapsed < 1.2:
+                progress = elapsed / 1.2
+                # Двигаем персонажа вверх по Y (визуально поднимается)
+                self.character.rect.y = int((GROUND_Y - 80) - progress * distance_to_door_top)
+                # Обновляем анимацию walk_up
+                self.walk_up_anim.update(int(dt * 1000))
+                self.character.current_animation = self.walk_up_anim
             else:
-                # Персонаж исчез - скрываем дверь
+                # Персонаж достиг верха двери - скрываем дверь и начинаем выход
                 self.selected_door.visible = False
                 self.door_interaction_state = "exiting"
                 self._interaction_timer = time.time()
+                self.walk_up_anim.play(reset=True)
 
         elif self.door_interaction_state == "exiting":
-            # Камера плавно переходит на стартовую точку, персонаж появляется снизу
+            # Камера плавно переходит на стартовую точку, персонаж появляется снизу экрана и идет вверх
             if not self._camera_transition:
                 self._camera_transition = True
                 self._camera_target_x = 100  # Позиция старта
                 self._camera_transition_progress = 0
 
-            if elapsed < 1.5:
-                progress = elapsed / 1.5
-                # Персонаж появляется снизу экрана на стартовой позиции
+            if elapsed < 3.5:
+                progress = elapsed / 3.5
+                # Персонаж появляется снизу экрана на стартовой позиции X
                 self.character.x = 100
-                # Вычисляем Y позицию - от низа экрана до нормальной позиции
-                exit_progress = min(1, progress * 2)  # Быстрее появляется
-                self.character.rect.y = int(GROUND_Y + 400 - exit_progress * 480)
+
+                # Вычисляем Y позицию - от низа экрана до верха (выход за верхнюю границу)
+                # Сначала персонаж появляется снизу (0-0.3), затем идет вверх (0.3-1.0)
+                if progress < 0.3:
+                    # Фаза появления снизу
+                    appear_progress = progress / 0.3
+                    self.character.rect.y = int(GROUND_Y + 400 - appear_progress * 480)
+                else:
+                    # Фаза движения вверх до выхода за экран
+                    walk_progress = (progress - 0.3) / 0.7
+                    # Двигаем персонажа вверх за пределы экрана
+                    self.character.rect.y = int((GROUND_Y - 80) - walk_progress * (VIRTUAL_HEIGHT + 200))
                 # Обновляем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
@@ -684,7 +704,60 @@ class QuizScene(BaseScene):
         # Отрисовка персонажа
 
         self.character.draw_shadow(self.screen, offset)
-        self.character.draw(self.screen, offset)
+
+        # Проверяем, находится ли персонаж в зоне occluder (над дверью)
+        character_rect_with_offset = pygame.Rect(
+            self.character.rect.x + offset,
+            self.character.rect.y,
+            self.character.rect.width,
+            self.character.rect.height
+        )
+
+        # Рисуем только ту часть персонажа которая НЕ перекрыта occluder
+        # Для этого используем clipping area
+        should_clip = False
+        clip_rect = None
+
+        for door in self.doors:
+            if door.visible:
+                occluder_with_offset = pygame.Rect(
+                    door.occluder_rect.x + offset,
+                    door.occluder_rect.y,
+                    door.occluder_rect.width,
+                    door.occluder_rect.height
+                )
+
+                # Если персонаж пересекается с occluder
+                if character_rect_with_offset.colliderect(occluder_with_offset):
+                    should_clip = True
+                    # Создаем область отсечения - вырезаем часть персонажа за occluder
+                    # Рисуем только нижнюю часть персонажа (ниже occluder)
+                    clip_rect = pygame.Rect(
+                        character_rect_with_offset.x,
+                        occluder_with_offset.bottom,
+                        character_rect_with_offset.width,
+                        character_rect_with_offset.bottom - occluder_with_offset.bottom
+                    )
+                    break
+
+        if should_clip and clip_rect:
+            # Создаем временную поверхность для персонажа
+            temp_surface = pygame.Surface((self.character.rect.width, self.character.rect.height), pygame.SRCALPHA)
+            # Рисуем персонажа на временной поверхности
+            self.character.draw(temp_surface, 0)
+            # Обрезаем и рисуем только видимую часть
+            clipped_surface = pygame.Surface((clip_rect.width, clip_rect.height), pygame.SRCALPHA)
+            src_area = pygame.Rect(
+                0,
+                clip_rect.top - character_rect_with_offset.top,
+                clip_rect.width,
+                clip_rect.height
+            )
+            clipped_surface.blit(temp_surface, (0, 0), src_area)
+            self.screen.blit(clipped_surface, (clip_rect.x, clip_rect.y))
+        else:
+            # Нет перекрытия - рисуем как обычно
+            self.character.draw(self.screen, offset)
 
         if self.debug_mode:
             self._draw_debug()
@@ -738,6 +811,11 @@ class QuizScene(BaseScene):
             interaction_rect = pygame.Rect(door.interaction_rect.x + offset, door.interaction_rect.y,
                                            door.interaction_rect.width, door.interaction_rect.height)
             pygame.draw.rect(self.screen, Colors.ORANGE, interaction_rect, 1)
+
+            # Рисуем occluder (невидимый прямоугольник над дверью) в режиме отладки
+            occluder_rect = pygame.Rect(door.occluder_rect.x + offset, door.occluder_rect.y,
+                                        door.occluder_rect.width, door.occluder_rect.height)
+            pygame.draw.rect(self.screen, Colors.BLUE, occluder_rect, 2)
 
         # Хитбокс NPC
         if self.npc:
