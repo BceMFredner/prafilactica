@@ -745,6 +745,14 @@ class QuizScene(BaseScene):
                                    self.npc.rect.width, self.npc.rect.height)
             pygame.draw.rect(self.screen, Colors.PURPLE, npc_rect, 2)
 
+        # Показываем правильный ответ в режиме отладки
+        if not self.answered and self.show_question:
+            correct_font = pygame.font.Font(None, 36)
+            correct_text = correct_font.render(f"Правильный ответ: дверь #{self.correct_idx + 1}",
+                                               True, Colors.GREEN)
+            self.screen.blit(correct_text, (VIRTUAL_WIDTH // 2 - correct_text.get_width() // 2,
+                                            VIRTUAL_HEIGHT - 200))
+
     def _draw_question_ui(self) -> None:
         """Отрисовка интерфейса вопроса."""
         q_font = pygame.font.Font(None, 48)
