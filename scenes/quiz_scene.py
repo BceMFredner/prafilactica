@@ -390,12 +390,29 @@ class QuizScene(BaseScene):
             door.text_visible = False
             door.visible = True
 
-        # Распределение ответов по дверям (3 из 4 вариантов)
-        all_indices = [0, 1, 2, 3]
-        self.door_answers = random.sample(all_indices, 3)
+        # Распределение ответов по дверям (3 из вариантов)
+        # Гарантируем что правильный ответ всегда есть среди дверей
+        all_indices = list(range(len(self.questions[idx]["opts"])))
+        correct = self.correct_idx
+
+        # Сначала добавляем правильный ответ, потом добиваем случайными
+        door_answers = [correct]
+        remaining = [i for i in all_indices if i != correct]
+        random.shuffle(remaining)
+        door_answers.extend(remaining[:min(2, len(remaining))])
+
+        # Перемешиваем чтобы правильный ответ был на случайной двери
+        random.shuffle(door_answers)
+
+        self.door_answers = door_answers
 
         for i, door in enumerate(self.doors):
-            door.answer_index = self.door_answers[i]
+            if i < len(self.door_answers):
+                door.answer_index = self.door_answers[i]
+                door.visible = True
+            else:
+                door.visible = False  # Скрываем лишние двери если вариантов меньше 3
+                door.answer_index = -1  # Сбрасываем индекс чтобы избежать ошибок
 
     def handle_events(self, events: List[pygame.event]) -> None:
         """Обработка событий."""
@@ -438,7 +455,7 @@ class QuizScene(BaseScene):
         # Взаимодействие с дверями - запуск анимации
         if self.show_question and not self.answered and self.door_interaction_state == "none":
             for door in self.doors:
-                if key == 'e' and door.can_interact(player_x):
+                if key == 'e' and door.visible and door.can_interact(player_x):
                     self.selected_idx = door.answer_index
                     self.selected_door = door
                     self.answered = True
@@ -616,13 +633,13 @@ class QuizScene(BaseScene):
             # Фаза 1: подход к двери
             if elapsed < 0.5:
                 progress = elapsed / 0.5
-                self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x) * progress)
+                self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x+200) * progress)
                 # Используем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
             else:
                 # Дошел до двери - переключаемся на анимацию bump
-                self.character.x = target_x
+                self.character.x = target_x+200
                 self.door_interaction_state = "bump_impact"
                 self._interaction_timer = time.time()
                 self.bump_anim.play(reset=True)
@@ -676,13 +693,16 @@ class QuizScene(BaseScene):
 
         # Двери (рисуем со смещением камеры, привязаны к фону)
         for i, door in enumerate(self.doors):
+            if not door.visible:
+                continue  # Пропускаем невидимые двери
+
             is_correct = self.answered and door.answer_index == self.correct_idx
             is_wrong = self.answered and door.answer_index == self.selected_idx and door.answer_index != self.correct_idx
             # Создаем временный rect со смещением для отрисовки
             door.draw_with_offset(self.screen, offset, is_correct, is_wrong)
 
             # Текст ответа над дверью
-            if self.show_question and door.text_visible:
+            if self.show_question and door.text_visible and door.answer_index >= 0:
                 q = self.questions[self.current_idx]
                 answer_text = q['opts'][door.answer_index]
                 font = pygame.font.Font(None, 32)
@@ -825,9 +845,20 @@ class QuizScene(BaseScene):
 
         # Показываем правильный ответ в режиме отладки
         if not self.answered and self.show_question:
+            # Находим на какой двери находится правильный ответ
             correct_font = pygame.font.Font(None, 36)
-            correct_text = correct_font.render(f"Правильный ответ: дверь #{self.correct_idx + 1}",
-                                               True, Colors.GREEN)
+            correct_door_num = -1
+            for i, door in enumerate(self.doors):
+                if door.visible and door.answer_index == self.correct_idx:
+                    correct_door_num = i + 1  # Номер двери (1, 2 или 3)
+                    break
+
+            if correct_door_num != -1:
+                correct_text = correct_font.render(f"Правильный ответ: дверь #{correct_door_num}",
+                                                   True, Colors.GREEN)
+            else:
+                correct_text = correct_font.render(f"Правильный индекс: {self.correct_idx}",
+                                                   True, Colors.GREEN)
             self.screen.blit(correct_text, (VIRTUAL_WIDTH // 2 - correct_text.get_width() // 2,
                                             VIRTUAL_HEIGHT - 200))
 
