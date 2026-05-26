@@ -193,12 +193,20 @@ class QuizScene(BaseScene):
         self.max_lives: int = 3
 
         # Анимации взаимодействия с дверью
-        self.door_interaction_state: str = "none"  # none, approaching, bumping, entering, exiting
+        self.door_interaction_state: str = "none"  # none, approaching, interacting, entering, exiting, bumping, blinking
         self._interaction_timer: float = 0
         self._door_animation_start_x: int = 0
         self._camera_transition: bool = False
         self._camera_target_x: float = 0
         self._camera_transition_progress: float = 0
+        
+        # Анимации для взаимодействия
+        self.walk_up_anim: Optional[Animation] = None
+        self.interact_anim: Optional[Animation] = None
+        self.bump_anim: Optional[Animation] = None
+        self.blink_anim: Optional[Animation] = None
+        self._blink_timer: float = 0
+        self._bump_hold_timer: float = 0  # Таймер удержания последнего кадра bump
 
         self.debug_mode: bool = False
 
@@ -253,6 +261,60 @@ class QuizScene(BaseScene):
 
         self.character.set_animation("idle")
         self.character.set_texture_mode(True)
+
+        # Загрузка анимаций для взаимодействия с дверью
+        walk_up_config = AnimationConfig(
+            frame_range=(0, 5),
+            frame_duration=210,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=True
+        )
+        self.walk_up_anim = TextureManager.load_gif_animation(
+            "assets/images/pasha_walk_up.gif",
+            "walk_up",
+            walk_up_config
+        )
+
+        interact_config = AnimationConfig(
+            frame_range=(0, 7),
+            frame_duration=200,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=False
+        )
+        self.interact_anim = TextureManager.load_gif_animation(
+            "assets/images/pasha_interact.gif",
+            "interact",
+            interact_config
+        )
+
+        bump_config = AnimationConfig(
+            frame_range=(0, 7),
+            frame_duration=150,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=False
+        )
+        self.bump_anim = TextureManager.load_gif_animation(
+            "assets/images/pasha_bump.gif",
+            "bump",
+            bump_config
+        )
+
+        # Анимация моргания (урон) - используем idle как базу
+        blink_config = AnimationConfig(
+            frame_range=(0, 3),
+            frame_duration=300,
+            size=PLAYER_SIZE,
+            skip_frames=0,
+            loop=True
+        )
+        self.blink_anim = TextureManager.load_gif_animation(
+            "assets/images/pasha_idle.gif",
+            "blink",
+            blink_config
+        )
 
         # Камера - ограничиваем уровнем ширины фона
         self.camera = Camera(VIRTUAL_WIDTH, self.level_width, 0.3)
@@ -460,19 +522,34 @@ class QuizScene(BaseScene):
         elapsed = time.time() - self._interaction_timer
 
         if self.door_interaction_state == "approaching":
-            # Персонаж идет к двери (0.5 сек)
+            # Правильный выбор: сначала идем к двери с анимацией walk_up
             if elapsed < 0.5:
                 progress = elapsed / 0.5
                 target_x = self.selected_door.rect.centerx
                 self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x) * progress)
-                self.character.set_animation("walk", reset=False)
-                if hasattr(self.character, 'current_animation') and self.character.current_animation:
-                    self.character.current_animation.update(int(dt * 1000))
+                # Используем анимацию walk_up
+                self.walk_up_anim.update(int(dt * 1000))
+                self.character.current_animation = self.walk_up_anim
             else:
-                # Дошел до двери - начинаем входить
+                # Дошел до двери - переключаемся на анимацию interact
                 self.character.x = self.selected_door.rect.centerx - self.character.rect.width // 2
-                self.door_interaction_state = "entering"
+                self.door_interaction_state = "interacting"
                 self._interaction_timer = time.time()
+                self.interact_anim.play(reset=True)
+
+        elif self.door_interaction_state == "interacting":
+            # Проигрываем анимацию взаимодействия
+            self.interact_anim.update(int(dt * 1000))
+            self.character.current_animation = self.interact_anim
+            
+            # Проверяем, закончилась ли анимация
+            if not self.interact_anim.is_playing and self.interact_anim.current_frame >= len(self.interact_anim.frames) - 1:
+                # Анимация завершена - скрываем дверь и переходим к выходу
+                self.selected_door.visible = False
+                self.door_interaction_state = "exiting"
+                self._interaction_timer = time.time()
+                # Возвращаем анимацию walk_up для выхода
+                self.walk_up_anim.play(reset=True)
 
         elif self.door_interaction_state == "entering":
             # Персонаж заходит в дверь (поднимается вверх и исчезает) - 0.8 сек
@@ -500,6 +577,9 @@ class QuizScene(BaseScene):
                 # Вычисляем Y позицию - от низа экрана до нормальной позиции
                 exit_progress = min(1, progress * 2)  # Быстрее появляется
                 self.character.rect.y = int(GROUND_Y + 400 - exit_progress * 480)
+                # Обновляем анимацию walk_up
+                self.walk_up_anim.update(int(dt * 1000))
+                self.character.current_animation = self.walk_up_anim
             else:
                 # Анимация завершена - переходим к следующему вопросу
                 self.character.rect.y = GROUND_Y - 80
@@ -510,29 +590,57 @@ class QuizScene(BaseScene):
                     self._start_question(next_idx)
 
         elif self.door_interaction_state == "bumping":
-            # Неправильный выбор - персонаж врезается в дверь
+            # Неправильный выбор: сначала идем к двери с анимацией walk_up
             target_x = self.selected_door.rect.x - self.character.rect.width - 10
-            if elapsed < 0.3:
-                # Быстрое движение к двери
-                progress = elapsed / 0.3
-
+            
+            # Фаза 1: подход к двери
+            if elapsed < 0.5:
+                progress = elapsed / 0.5
                 self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x) * progress)
-                self.character.set_animation("walk", reset=False)
-                if hasattr(self.character, 'current_animation') and self.character.current_animation:
-                    self.character.current_animation.update(int(dt * 1000))
-            elif elapsed < 0.6:
-                # Удар и отскок
-                bump_progress = (elapsed - 0.3) / 0.3
-                # Небольшой отскок назад
-                retreat_x = target_x - 30 * bump_progress
-                self.character.x = int(retreat_x)
+                # Используем анимацию walk_up
+                self.walk_up_anim.update(int(dt * 1000))
+                self.character.current_animation = self.walk_up_anim
             else:
+                # Дошел до двери - переключаемся на анимацию bump
+                self.character.x = target_x
+                self.door_interaction_state = "bump_impact"
+                self._interaction_timer = time.time()
+                self.bump_anim.play(reset=True)
+
+        elif self.door_interaction_state == "bump_impact":
+            # Проигрываем анимацию удара
+            self.bump_anim.update(int(dt * 1000))
+            self.character.current_animation = self.bump_anim
+            
+            # Проверяем, достигли ли последнего кадра
+            last_frame_idx = len(self.bump_anim.frames) - 1
+            if self.bump_anim.current_frame >= last_frame_idx:
+                # Последний кадр - держим его 0.5 секунды
+                if self._bump_hold_timer == 0:
+                    self._bump_hold_timer = time.time()
+                
+                hold_elapsed = time.time() - self._bump_hold_timer
+                if hold_elapsed >= 0.5:
+                    # Закончили держать последний кадр - переходим к морганию
+                    self.door_interaction_state = "blinking"
+                    self._interaction_timer = time.time()
+                    self._bump_hold_timer = 0
+                    self.blink_anim.play(reset=True)
+
+        elif self.door_interaction_state == "blinking":
+            # Персонаж моргает после получения урона
+            self.blink_anim.update(int(dt * 1000))
+            self.character.current_animation = self.blink_anim
+            
+            # Моргание длится 1.5 секунды
+            if elapsed >= 1.5:
                 # Возврат в нормальное состояние
                 self.character.rect.y = GROUND_Y - 80
                 self.door_interaction_state = "none"
                 self.answered = False
                 self.selected_idx = -1
                 self.selected_door = None
+                self._blink_timer = 0
 
     def draw(self) -> None:
         """Отрисовка сцены."""
