@@ -4,7 +4,6 @@ from scenes.base_scene import BaseScene
 from entities.character import Character
 from entities.info_point import InfoPoint
 from entities.npc import NPC
-from ui.quiz_manager import QuizManager
 # Прямой импорт вместо from core.camera import Camera для избежания циклического импорта
 import core.camera as camera_module
 Camera = camera_module.Camera
@@ -25,14 +24,10 @@ class LevelScene(BaseScene):
         self.character: Optional[Character] = None
         self.info_points: List[InfoPoint] = []
         self.camera: Optional[Camera] = None
-        self.quiz: Optional[QuizManager] = None
 
         self.level_name: str = ""
         self.level_title: str = ""
         self.level_width: int = 4000
-        self.quiz_mode: bool = False
-        self.quiz_triggers: List[int] = []
-        self.current_quiz_idx: int = 0
 
         self.bg_image: Optional[pygame.Surface] = None
         self.bg_width: int = 0
@@ -49,9 +44,6 @@ class LevelScene(BaseScene):
 
         self.level_title = config["title"]
         self.level_width = config["width"]
-        self.quiz_mode = (level_name == "quiz")
-        self.quiz_triggers = config.get("quiz_triggers", [])
-        self.current_quiz_idx = 0
 
         # Персонаж
         self.character = Character(100, GROUND_Y - 80)
@@ -114,10 +106,6 @@ class LevelScene(BaseScene):
             for pt in config.get("info_points", [])
         ]
 
-        # Викторина
-        if self.quiz_mode:
-            self.quiz = QuizManager()
-
         # Фон
         self._load_background()
 
@@ -164,20 +152,12 @@ class LevelScene(BaseScene):
                 if event.key == pygame.K_F1:
                     self.debug_mode = not self.debug_mode
                     return
-                if event.key == pygame.K_SPACE and not self._is_quiz_active():
+                if event.key == pygame.K_SPACE:
                     self.character.jump()
-
-            # Обработка викторины
-            if self._is_quiz_active() and event.type == pygame.MOUSEBUTTONDOWN:
-                # Преобразуем позицию клика в виртуальные координаты
-                virtual_pos = self.game.get_virtual_mouse_pos()
-                if self.quiz.handle_click(virtual_pos):
-                    if not self.quiz.next_question():
-                        self.game.switch_scene("menu")
 
     def update(self, dt: float) -> None:
         """Обновление логики уровня."""
-        if not self.character or self._is_quiz_active():
+        if not self.character:
             return
 
         # Управление
@@ -211,12 +191,6 @@ class LevelScene(BaseScene):
         if hasattr(self.character, 'current_animation') and self.character.current_animation:
             self.character.current_animation.update(int(dt * 1000))  # dt в секундах, переводим в мс
 
-        # Проверка триггеров викторины
-        if self.quiz_mode and self.current_quiz_idx < len(self.quiz_triggers):
-            if self.character.x >= self.quiz_triggers[self.current_quiz_idx]:
-                self.character.x = self.quiz_triggers[self.current_quiz_idx]
-                self.quiz.start(self.current_quiz_idx)
-
         # Обновление камеры
         self.camera.update(self.character.x)
 
@@ -248,9 +222,6 @@ class LevelScene(BaseScene):
             self._draw_npcs()
             self._draw_character()
             self._draw_ui()
-
-            if self._is_quiz_active():
-                self.quiz.draw(self.screen)
 
     def _draw_background(self) -> None:
         """Отрисовка циклического фона с параллаксом."""
@@ -292,6 +263,8 @@ class LevelScene(BaseScene):
             return
 
         offset = -self.camera.x
+        
+        # Обычная отрисовка
         self.character.draw_shadow(self.screen, offset)
         self.character.draw(self.screen, offset)
 
@@ -328,8 +301,7 @@ class LevelScene(BaseScene):
         font = pygame.font.Font(None, 36)
 
         # Заголовок уровня
-        title = font.render(self.level_title if not self.quiz_mode else "Забег: Викторина",
-                            True, Colors.WHITE)
+        title = font.render(self.level_title, True, Colors.WHITE)
         pygame.draw.rect(self.screen, Colors.DARK_BLUE, (10, 10, 300, 50), border_radius=10)
         self.screen.blit(title, (20, 20))
 
@@ -354,7 +326,3 @@ class LevelScene(BaseScene):
             pygame.draw.line(self.screen, Colors.YELLOW,
                              (center_x, center_y),
                              (direction_end_x, center_y), 2)
-
-    def _is_quiz_active(self) -> bool:
-        """Проверка активности викторины."""
-        return self.quiz_mode and self.quiz and self.quiz.active

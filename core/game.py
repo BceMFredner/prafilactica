@@ -15,8 +15,10 @@ from config.settings import FPS, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, SCREEN_WIDTH, SC
 from scenes.base_scene import BaseScene
 from scenes.menu_scene import MenuScene
 from scenes.level_scene import LevelScene
+from scenes.quiz_scene import QuizScene
 from scenes.authors_scene import AuthorsScene
 from scenes.settings_scene import SettingsScene
+from scenes.game_over_scene import GameOverScene
 from core.music_manager import MusicManager
 
 
@@ -109,8 +111,10 @@ class Game:
         self.scenes = {
             "menu": MenuScene(self),
             "level": LevelScene(self),
+            "quiz": QuizScene(self),
             "authors": AuthorsScene(self),
             "settings": SettingsScene(self),
+            "game_over": GameOverScene(self),
         }
         self.switch_scene("menu")
 

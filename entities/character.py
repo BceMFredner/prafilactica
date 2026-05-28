@@ -191,8 +191,8 @@ class Character:
         )
         # Центрируем тень по центру хитбокса персонажа
         shadow_x = screen_x + (self.rect.width - shadow_width) // 2
-        # Позиция Y с настраиваемым смещением
-        shadow_y = GROUND_Y - SHADOW_HEIGHT // 2 + SHADOW_Y_OFFSET
+        # Позиция Y с настраиваемым смещением - тень двигается вместе с персонажем по Y
+        shadow_y = self.rect.y + self.rect.height - SHADOW_HEIGHT // 2 + SHADOW_Y_OFFSET
         pygame.draw.ellipse(surface, Colors.SHADOW,
                             (shadow_x, shadow_y, shadow_width, SHADOW_HEIGHT))
 
@@ -207,3 +207,7 @@ class Character:
     @property
     def y(self) -> int:
         return self.rect.y
+
+    @y.setter
+    def y(self, value: int) -> None:
+        self.rect.y = value
