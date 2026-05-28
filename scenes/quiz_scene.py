@@ -674,6 +674,7 @@ class QuizScene(BaseScene):
                     self.blink_anim.play(reset=True)
 
 
+
         elif self.door_interaction_state == "blinking":
 
             # Персонаж моргает после получения урона - эффект прозрачности 70%
@@ -804,7 +805,8 @@ class QuizScene(BaseScene):
 
             if should_clip and clip_rect:
                 # Создаем временную поверхность для персонажа
-                temp_surface = pygame.Surface((self.character.rect.width, self.character.rect.height), pygame.SRCALPHA)
+                temp_surface = pygame.Surface((self.character.rect.width, self.character.rect.height),
+                                              pygame.SRCALPHA)
                 # Рисуем персонажа на временной поверхности
                 self.character.draw(temp_surface, 0)
                 # Обрезаем и рисуем только видимую часть
