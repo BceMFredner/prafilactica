@@ -192,6 +192,7 @@ class QuizScene(BaseScene):
         # Жизни игрока
         self.lives: int = 3
         self.max_lives: int = 3
+        self.lives_trigger: bool = False
         # Текстуры сердец для отображения жизней
         self.heart_full: Optional[pygame.Surface] = None
         self.heart_empty: Optional[pygame.Surface] = None
@@ -484,13 +485,13 @@ class QuizScene(BaseScene):
                         self._door_animation_start_x = self.character.x
                     else:
                         # Неправильный выбор - отнимаем жизнь и запускаем анимацию врезания
-                        self.lives -= 1
                         self.door_interaction_state = "bumping"
                         self._door_animation_start_x = self.character.x
+                        self.lives -= 1
 
-                        if self.lives <= 0:
-                            # Если жизни кончились - показываем экран проигрыша
-                            self.game.switch_scene("game_over", quiz_completed=False)
+
+
+
 
     def update(self, dt: float) -> None:
         """Обновление логики сцены."""
@@ -500,6 +501,12 @@ class QuizScene(BaseScene):
         # Обновление анимации NPC
         if self.npc:
             self.npc.update_animation(dt)
+
+        if self.lives <= 0 and self.lives_trigger:
+            # Если жизни кончились - показываем экран проигрыша
+            self.game.switch_scene("game_over", quiz_completed=False)
+            self.lives = 3
+            self.lives_trigger=False
 
         # Управление персонажем - блокируем во время анимации взаимодействия
         if self.door_interaction_state == "none":
@@ -684,12 +691,16 @@ class QuizScene(BaseScene):
                     self._bump_hold_timer = time.time()
                 
                 hold_elapsed = time.time() - self._bump_hold_timer
+
+
                 if hold_elapsed >= 0.5:
+                    self.lives_trigger=True
                     # Закончили держать последний кадр - переходим к морганию
                     self.door_interaction_state = "blinking"
                     self._interaction_timer = time.time()
                     self._bump_hold_timer = 0
                     self.blink_anim.play(reset=True)
+
 
 
 
