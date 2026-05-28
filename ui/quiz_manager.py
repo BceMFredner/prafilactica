@@ -128,6 +128,11 @@ class QuizManager:
         self.question_text: str = ""
         self.door_answers: List[int] = []  # Индексы ответов для каждой двери
         
+        # Состояние перехода через дверь
+        self.door_transition_active: bool = False
+        self.transition_start_time: float = 0
+        self.target_door: Optional[QuizDoor] = None
+        
         self._create_ui_elements()
 
     def _create_ui_elements(self) -> None:
@@ -201,6 +206,7 @@ class QuizManager:
                 if key_pressed == 'e' and door.can_interact(player_x):
                     self.selected_idx = door.answer_index
                     self.answered = True
+                    self.target_door = door
                     return True
                     
         return False
@@ -226,6 +232,55 @@ class QuizManager:
         self.start(self.current_idx)
         return True
 
+    def start_door_transition(self, door: QuizDoor) -> None:
+        """Начать анимацию перехода через дверь."""
+        self.door_transition_active = True
+        self.target_door = door
+        import time
+        self.transition_start_time = time.time()
+
+    def update_door_transition(self, dt: float) -> bool:
+        """
+        Обновление состояния перехода через дверь.
+        Возвращает True если переход завершен и нужно начинать следующий уровень.
+        """
+        if not self.door_transition_active:
+            return False
+            
+        import time
+        elapsed = time.time() - self.transition_start_time
+        
+        # Полный цикл занимает 1.5 секунды
+        if elapsed >= 1.5:
+            self.door_transition_active = False
+            return True
+            
+        return False
+
+    def get_transition_scale(self) -> float:
+        """Получить текущий масштаб персонажа во время перехода (от 1.0 до 0.0)."""
+        if not self.door_transition_active:
+            return 1.0
+            
+        import time
+        elapsed = time.time() - self.transition_start_time
+        progress = min(elapsed / 1.5, 1.0)
+        
+        # Плавное уменьшение с использованием ease-out
+        return 1.0 - progress
+
+    def get_transition_y_offset(self) -> float:
+        """Получить смещение по Y во время перехода (подъем вверх)."""
+        if not self.door_transition_active:
+            return 0.0
+            
+        import time
+        elapsed = time.time() - self.transition_start_time
+        progress = min(elapsed / 1.5, 1.0)
+        
+        # Поднимаем на 200 пикселей вверх
+        return -200 * progress
+
     def draw(self, surface: pygame.Surface) -> None:
         """Отрисовка викторины."""
         if not self.active:
@@ -235,9 +290,15 @@ class QuizManager:
         if self.npc:
             self.npc.draw(surface)
             
-        # Рисуем двери
+        # Рисуем двери (скрываем выбранную правильную дверь если идет переход)
         for i, door in enumerate(self.doors):
+            # Если дверь выбрана и ответ правильный - скрываем её во время перехода
+            is_selected = self.answered and door == self.target_door
             is_correct = self.answered and door.answer_index == self.correct_idx
+            
+            if is_selected and is_correct and self.door_transition_active:
+                continue  # Не рисуем дверь во время перехода
+                
             is_wrong = self.answered and door.answer_index == self.selected_idx and door.answer_index != self.correct_idx
             door.draw(surface, is_correct, is_wrong)
             
@@ -276,7 +337,10 @@ class QuizManager:
                 # Показываем результат
                 result_font = pygame.font.Font(None, 36)
                 if self.selected_idx == self.correct_idx:
-                    result = result_font.render("Правильно! Переход на следующий уровень...", True, Colors.GREEN)
+                    if self.door_transition_active:
+                        result = result_font.render("Переход...", True, Colors.GREEN)
+                    else:
+                        result = result_font.render("Правильно! Переход на следующий уровень...", True, Colors.GREEN)
                 else:
                     result = result_font.render("Неправильно! Попробуй еще раз.", True, Colors.RED)
                 surface.blit(result, (VIRTUAL_WIDTH // 2 - result.get_width() // 2, 
