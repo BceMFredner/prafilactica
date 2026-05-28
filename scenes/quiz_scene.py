@@ -266,7 +266,7 @@ class QuizScene(BaseScene):
         # Загрузка анимаций для взаимодействия с дверью
         walk_up_config = AnimationConfig(
             frame_range=(0, 5),
-            frame_duration=210,
+            frame_duration=80,
             size=PLAYER_SIZE,
             skip_frames=0,
             loop=True
@@ -546,8 +546,11 @@ class QuizScene(BaseScene):
                 progress = elapsed / 0.5
                 target_x = self.selected_door.rect.centerx
                 self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x) * progress)
-                # Используем анимацию walk_up
-                self.walk_up_anim.update(int(dt * 1000))
+                # Запускаем анимацию walk_up если еще не запущена
+                if self.character.current_animation != self.walk_up_anim:
+                    self.walk_up_anim.play(reset=True)
+                # Обновляем анимацию
+                self.walk_up_anim.update(int(dt))
                 self.character.current_animation = self.walk_up_anim
             else:
                 # Дошел до двери - переключаемся на анимацию interact
@@ -634,6 +637,7 @@ class QuizScene(BaseScene):
             if elapsed < 0.5:
                 progress = elapsed / 0.5
                 self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x+200) * progress)
+                self.character.y=int(600-(200*progress))
                 # Используем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim

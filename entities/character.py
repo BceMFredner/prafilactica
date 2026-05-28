@@ -207,3 +207,7 @@ class Character:
     @property
     def y(self) -> int:
         return self.rect.y
+
+    @y.setter
+    def y(self, value: int) -> None:
+        self.rect.y = value
