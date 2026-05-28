@@ -215,6 +215,10 @@ class QuizScene(BaseScene):
         self._bump_hold_timer: float = 0  # Таймер удержания последнего кадра bump
         self._blink_state: int = 0  # Счётчик циклов моргания (0-7: 4 цикла вкл/выкл)
         self._blink_visible: bool = True  # Видимость персонажа при моргании
+        
+        # Параметры для анимации перехода через дверь (уменьшение персонажа)
+        self._transition_scale: float = 1.0
+        self._transition_y_offset: float = 0.0
 
         self.debug_mode: bool = False
 
@@ -613,34 +617,46 @@ class QuizScene(BaseScene):
                 self.walk_up_anim.play(reset=True)
 
         elif self.door_interaction_state == "exiting":
-            # Камера плавно переходит на стартовую точку, персонаж появляется снизу экрана и идет вверх
+            # Правильный ответ: дверь исчезла, персонаж уменьшается и камера возвращается на старт
             if not self._camera_transition:
                 self._camera_transition = True
                 self._camera_target_x = 100  # Позиция старта
                 self._camera_transition_progress = 0
 
-            if elapsed < 3.5:
-                progress = elapsed / 3.5
-                # Персонаж появляется снизу экрана на стартовой позиции X
-                self.character.x = 100
-
-                # Вычисляем Y позицию - от низа экрана до верха (выход за верхнюю границу)
-                # Сначала персонаж появляется снизу (0-0.3), затем идет вверх (0.3-1.0)
-                if progress < 0.3:
-                    # Фаза появления снизу
-                    appear_progress = progress / 0.3
-                    self.character.rect.y = int(GROUND_Y + 400 - appear_progress * 480)
+            # Обновляем камеру - плавное движение к стартовой точке
+            cam_elapsed = dt
+            cam_speed = 300  # пикселей в секунду
+            current_cam_x = self.camera.x
+            if abs(current_cam_x - self._camera_target_x) > cam_speed * dt:
+                if current_cam_x > self._camera_target_x:
+                    self.camera.x -= int(cam_speed * dt)
                 else:
-                    # Фаза движения вверх до выхода за экран
-                    walk_progress = (progress - 0.3) / 0.7
-                    # Двигаем персонажа вверх за пределы экрана
-                    self.character.rect.y = int((GROUND_Y - 80) - walk_progress * (VIRTUAL_HEIGHT + 200))
+                    self.camera.x += int(cam_speed * dt)
+            else:
+                self.camera.x = int(self._camera_target_x)
+
+            # Анимация уменьшения персонажа и тени за 1.5 секунды
+            transition_duration = 1.5
+            if elapsed < transition_duration:
+                progress = elapsed / transition_duration
+                # Масштаб от 1.0 до 0.0
+                scale = 1.0 - progress
+                
+                # Подъем по Y на 200 пикселей во время уменьшения
+                y_offset = progress * 200
+                
+                # Сохраняем параметры для отрисовки
+                self._transition_scale = scale
+                self._transition_y_offset = y_offset
+                
                 # Обновляем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
             else:
                 # Анимация завершена - переходим к следующему вопросу
-                self.character.rect.y = GROUND_Y - 80
+                self._transition_scale = 0.0
+                self._transition_y_offset = 200
+                self.character.rect.y = GROUND_Y - 80  # Возвращаем нормальную позицию
                 next_idx = self.current_idx + 1
                 if next_idx >= len(self.questions):
                     self.game.switch_scene("menu")
@@ -774,6 +790,9 @@ class QuizScene(BaseScene):
         if self.door_interaction_state == "blinking" and not self._blink_visible:
             # Не рисуем персонажа в невидимой фазе моргания
             pass
+        elif self.door_interaction_state == "exiting":
+            # Отрисовка персонажа с уменьшением во время перехода через дверь
+            self._draw_character_with_transition(offset)
         else:
             self.character.draw_shadow(self.screen, offset)
 
@@ -914,6 +933,52 @@ class QuizScene(BaseScene):
                                                    True, Colors.GREEN)
             self.screen.blit(correct_text, (VIRTUAL_WIDTH // 2 - correct_text.get_width() // 2,
                                             VIRTUAL_HEIGHT - 200))
+
+    def _draw_character_with_transition(self, offset: int) -> None:
+        """Отрисовка персонажа с уменьшением во время перехода через дверь."""
+        scale = self._transition_scale
+        y_offset = self._transition_y_offset
+        
+        if scale <= 0.0:
+            # Персонаж полностью исчез
+            return
+        
+        # Вычисляем позицию персонажа с учетом смещения камеры и подъема по Y
+        char_x = self.character.rect.x + offset
+        char_y = self.character.rect.y - y_offset
+        
+        # Получаем текущий кадр анимации
+        if hasattr(self.character, 'current_animation') and self.character.current_animation:
+            frame = self.character.current_animation.get_current_frame()
+            if frame:
+                # Масштабируем кадр
+                new_width = int(frame.get_width() * scale)
+                new_height = int(frame.get_height() * scale)
+                scaled_frame = pygame.transform.scale(frame, (new_width, new_height))
+                
+                # Центрируем масштабированный кадр относительно оригинальной позиции
+                frame_x = char_x + (self.character.rect.width - new_width) // 2
+                frame_y = char_y + (self.character.rect.height - new_height)
+                
+                # Рисуем масштабированного персонажа
+                self.screen.blit(scaled_frame, (frame_x, frame_y))
+                
+                # Рисуем тень с тем же масштабом
+                self._draw_shadow_with_scale(char_x, char_y, scale)
+
+    def _draw_shadow_with_scale(self, char_x: int, char_y: int, scale: float) -> None:
+        """Отрисовка тени персонажа с масштабированием."""
+        shadow_color = (0, 0, 0, 50)  # Полупрозрачный черный
+        shadow_width = int(80 * scale)
+        shadow_height = int(20 * scale)
+        
+        # Тень рисуется на уровне земли (GROUND_Y), но с учетом масштаба
+        shadow_x = char_x + (self.character.rect.width - shadow_width) // 2
+        shadow_y = GROUND_Y - shadow_height
+        
+        shadow_surface = pygame.Surface((shadow_width, shadow_height), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow_surface, shadow_color, (0, 0, shadow_width, shadow_height))
+        self.screen.blit(shadow_surface, (shadow_x, shadow_y))
 
     def _draw_question_ui(self) -> None:
         """Отрисовка интерфейса вопроса."""
