@@ -199,12 +199,13 @@ class QuizScene(BaseScene):
         self._load_heart_textures()
 
         # Анимации взаимодействия с дверью
-        self.door_interaction_state: str = "none"  # none, approaching, interacting, entering, exiting, bumping, blinking
+        self.door_interaction_state: str = "none"  # none, approaching, interacting, entering, exiting, walking_in, bumping, blinking
         self._interaction_timer: float = 0
         self._door_animation_start_x: int = 0
         self._camera_transition: bool = False
         self._camera_target_x: float = 0
         self._camera_transition_progress: float = 0
+        self._exit_door_x: int = 0  # X позиция двери для выхода
         
         # Анимации для взаимодействия
         self.walk_up_anim: Optional[Animation] = None
@@ -405,11 +406,23 @@ class QuizScene(BaseScene):
         self._quiz_answer_time = 0
         self.selected_door = None
         self.door_interaction_state = "none"
+        # Сброс параметров камеры и перехода
+        self._camera_transition = False
+        self._camera_target_x = 0
+        self._exit_door_x = 0
+        self._transition_scale = 1.0
+        self._transition_y_offset = 0.0
 
         # Восстанавливаем видимость всех дверей
         for door in self.doors:
             door.text_visible = False
             door.visible = True
+
+        # Возвращаем персонажа на стартовую позицию
+        if self.character:
+            self.character.rect.x = 100
+            self.character.rect.y = GROUND_Y - 80
+            self.camera.x = 0
 
         # Распределение ответов по дверям (3 из вариантов)
         # Гарантируем что правильный ответ всегда есть среди дверей
@@ -585,10 +598,12 @@ class QuizScene(BaseScene):
             # Проигрываем анимацию взаимодействия
             self.interact_anim.update(int(dt * 1000))
             self.character.current_animation = self.interact_anim
-            
+
             # Проверяем, закончилась ли анимация
             if not self.interact_anim.is_playing and self.interact_anim.current_frame >= len(self.interact_anim.frames) - 1:
-                # Анимация завершена - переходим к вхождению в дверь
+                # Дверь исчезает сразу после завершения анимации взаимодействия
+                self.selected_door.visible = False
+                # Переходим к вхождению в дверь
                 self.door_interaction_state = "entering"
                 self._interaction_timer = time.time()
                 # Возвращаем анимацию walk_up для входа в дверь
@@ -596,22 +611,22 @@ class QuizScene(BaseScene):
 
         elif self.door_interaction_state == "entering":
             # Персонаж заходит в дверь (поднимается вверх и исчезает за невидимым прямоугольником)
+            # Дверь уже скрыта, просто поднимаем персонажа
             door_top_y = self.selected_door.rect.top
             character_bottom_y = GROUND_Y  # Начальная позиция ног персонажа
 
             # Вычисляем расстояние до верха двери
-            distance_to_door_top = character_bottom_y - door_top_y
+            distance_to_door_top = character_bottom_y - door_top_y -300
 
             if elapsed < 1.2:
                 progress = elapsed / 1.2
                 # Двигаем персонажа вверх по Y (визуально поднимается)
-                self.character.rect.y = int((GROUND_Y - 80) - progress * distance_to_door_top)
+                self.character.rect.y = int((self.character.rect.y) - progress * distance_to_door_top)
                 # Обновляем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
             else:
-                # Персонаж достиг верха двери - скрываем дверь и начинаем выход
-                self.selected_door.visible = False
+                # Персонаж достиг верха двери - начинаем выход (уменьшение)
                 self.door_interaction_state = "exiting"
                 self._interaction_timer = time.time()
                 self.walk_up_anim.play(reset=True)
@@ -622,6 +637,8 @@ class QuizScene(BaseScene):
                 self._camera_transition = True
                 self._camera_target_x = 100  # Позиция старта
                 self._camera_transition_progress = 0
+                # Сохраняем X позицию двери для начала выхода снизу
+                self._exit_door_x = self.selected_door.rect.x
 
             # Обновляем камеру - плавное движение к стартовой точке
             cam_elapsed = dt
@@ -641,22 +658,47 @@ class QuizScene(BaseScene):
                 progress = elapsed / transition_duration
                 # Масштаб от 1.0 до 0.0
                 scale = 1.0 - progress
-                
+
                 # Подъем по Y на 200 пикселей во время уменьшения
                 y_offset = progress * 200
-                
+
                 # Сохраняем параметры для отрисовки
                 self._transition_scale = scale
                 self._transition_y_offset = y_offset
-                
+
                 # Обновляем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
             else:
-                # Анимация завершена - переходим к следующему вопросу
-                self._transition_scale = 0.0
-                self._transition_y_offset = 200
-                self.character.rect.y = GROUND_Y - 80  # Возвращаем нормальную позицию
+                # Анимация уменьшения завершена - теперь персонаж выходит снизу экрана на стартовой позиции
+                self.character.rect.y=GROUND_Y + 200
+                # Сбрасываем параметры перехода
+                self._transition_scale = 1.0
+                self._transition_y_offset = 0.0
+                # Устанавливаем позицию персонажа на стартовую точку уровня (снизу экрана)
+                self.character.rect.x = 100  # Стартовая X позиция
+                self.character.rect.y = GROUND_Y - 80  # Нормальная Y позиция
+                self.door_interaction_state = "walking_in"
+                self._interaction_timer = time.time()
+                self.walk_up_anim.play(reset=True)
+
+        elif self.door_interaction_state == "walking_in":
+            # Персонаж выходит снизу экрана на стартовой позиции с анимацией walk_up
+            # Камера уже на стартовой позиции, персонаж идет снизу вверх к центральной позиции
+            target_y = GROUND_Y -250 # Конечная Y позиция
+            start_y = GROUND_Y + 200  # Начинаем ниже экрана
+
+            walk_in_duration = 0.8
+            if elapsed < walk_in_duration:
+                progress = elapsed / walk_in_duration
+                # Двигаем персонажа снизу вверх к целевой позиции
+                self.character.rect.y = int(start_y - (start_y - target_y) * progress)
+                # Обновляем анимацию walk_up
+                self.walk_up_anim.update(int(dt * 1000))
+                self.character.current_animation = self.walk_up_anim
+            else:
+                # Персонаж достиг стартовой позиции - начинаем следующий вопрос
+                self.character.rect.y = target_y
                 next_idx = self.current_idx + 1
                 if next_idx >= len(self.questions):
                     self.game.switch_scene("menu")
@@ -669,7 +711,7 @@ class QuizScene(BaseScene):
 
             # Сохраняем нормальную Y позицию для возврата после анимации
             normal_y = GROUND_Y-360
-            
+
             # Фаза 1: подход к двери
             if elapsed < 0.5:
                 progress = elapsed / 0.5
@@ -693,14 +735,14 @@ class QuizScene(BaseScene):
             # Проигрываем анимацию удара
             self.bump_anim.update(int(dt * 1000))
             self.character.current_animation = self.bump_anim
-            
+
             # Проверяем, достигли ли последнего кадра
             last_frame_idx = len(self.bump_anim.frames) - 1
             if self.bump_anim.current_frame >= last_frame_idx:
                 # Последний кадр - держим его 0.5 секунды
                 if self._bump_hold_timer == 0:
                     self._bump_hold_timer = time.time()
-                
+
                 hold_elapsed = time.time() - self._bump_hold_timer
 
 
@@ -790,8 +832,8 @@ class QuizScene(BaseScene):
         if self.door_interaction_state == "blinking" and not self._blink_visible:
             # Не рисуем персонажа в невидимой фазе моргания
             pass
-        elif self.door_interaction_state == "exiting":
-            # Отрисовка персонажа с уменьшением во время перехода через дверь
+        elif self.door_interaction_state in ("exiting", "walking_in"):
+            # Отрисовка персонажа с уменьшением во время перехода через дверь или выходом снизу
             self._draw_character_with_transition(offset)
         else:
             self.character.draw_shadow(self.screen, offset)
