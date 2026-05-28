@@ -502,11 +502,6 @@ class QuizScene(BaseScene):
         if self.npc:
             self.npc.update_animation(dt)
 
-        if self.lives <= 0 and self.lives_trigger:
-            # Если жизни кончились - показываем экран проигрыша
-            self.game.switch_scene("game_over", quiz_completed=False)
-            self.lives = 3
-            self.lives_trigger=False
 
         # Управление персонажем - блокируем во время анимации взаимодействия
         if self.door_interaction_state == "none":
@@ -695,6 +690,12 @@ class QuizScene(BaseScene):
 
                 if hold_elapsed >= 0.7:
                     self.lives_trigger=True
+                    # Проверяем проигрыш сразу после получения урона - перед морганием
+                    if self.lives <= 0:
+                        self.game.switch_scene("game_over", quiz_completed=False)
+                        self.lives = 3
+                        self.lives_trigger = False
+                        return
                     # Закончили держать последний кадр - переходим к морганию
                     self.door_interaction_state = "blinking"
                     self._interaction_timer = time.time()
