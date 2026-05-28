@@ -298,7 +298,7 @@ class QuizScene(BaseScene):
         )
 
         bump_config = AnimationConfig(
-            frame_range=(0, 15),
+            frame_range=(0, 16),
             frame_duration=150,
             size=PLAYER_SIZE,
             skip_frames=0,
@@ -693,7 +693,7 @@ class QuizScene(BaseScene):
                 hold_elapsed = time.time() - self._bump_hold_timer
 
 
-                if hold_elapsed >= 0.5:
+                if hold_elapsed >= 0.7:
                     self.lives_trigger=True
                     # Закончили держать последний кадр - переходим к морганию
                     self.door_interaction_state = "blinking"
