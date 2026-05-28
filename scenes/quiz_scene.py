@@ -208,6 +208,8 @@ class QuizScene(BaseScene):
         self.blink_anim: Optional[Animation] = None
         self._blink_timer: float = 0
         self._bump_hold_timer: float = 0  # Таймер удержания последнего кадра bump
+        self._blink_state: int = 0  # Счётчик циклов моргания (0-7: 4 цикла вкл/выкл)
+        self._blink_visible: bool = True  # Видимость персонажа при моргании
 
         self.debug_mode: bool = False
 
@@ -638,7 +640,10 @@ class QuizScene(BaseScene):
                 progress = elapsed / 0.5
                 self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x+200) * progress)
                 self.character.y=int(600-(200*progress))
-                # Используем анимацию walk_up
+                # Запускаем анимацию walk_up если еще не запущена
+                if self.character.current_animation != self.walk_up_anim:
+                    self.walk_up_anim.play(reset=True)
+                # Обновляем анимацию - используем dt * 1000 как в других состояниях
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
             else:
@@ -668,20 +673,50 @@ class QuizScene(BaseScene):
                     self._bump_hold_timer = 0
                     self.blink_anim.play(reset=True)
 
+
         elif self.door_interaction_state == "blinking":
-            # Персонаж моргает после получения урона
-            self.blink_anim.update(int(dt * 1000))
-            self.character.current_animation = self.blink_anim
-            
-            # Моргание длится 1.5 секунды
-            if elapsed >= 1.5:
+
+            # Персонаж моргает после получения урона - эффект прозрачности 70%
+
+            blink_elapsed = time.time() - self._interaction_timer
+
+            # Моргание: 4 цикла по 0.3 секунды (вкл/выкл по 0.15с) = 1.2 секунды всего
+
+            cycle_duration = 0.3  # 0.15с видим + 0.15с невидим
+
+            self._blink_state = int(blink_elapsed / cycle_duration)
+
+            # Чередование видимости: чётные циклы - видим, нечётные - невидим
+
+            self._blink_visible = (self._blink_state % 2 == 0)
+
+            # Обновляем анимацию idle пока моргаем
+
+            if self.character.animations and "idle" in self.character.animations:
+                idle_anim = self.character.animations["idle"]
+
+                idle_anim.update(int(dt * 1000))
+
+                self.character.current_animation = idle_anim
+
+            # Моргание длится 1.2 секунды (4 цикла)
+
+            if blink_elapsed >= 1.2:
                 # Возврат в нормальное состояние
+
                 self.character.rect.y = GROUND_Y - 80
+
                 self.door_interaction_state = "none"
+
                 self.answered = False
+
                 self.selected_idx = -1
+
                 self.selected_door = None
+
                 self._blink_timer = 0
+
+                self._blink_visible = True
 
     def draw(self) -> None:
         """Отрисовка сцены."""
@@ -725,63 +760,66 @@ class QuizScene(BaseScene):
         if self.show_question:
             self._draw_question_ui()
 
-        # Отрисовка персонажа
-
-        self.character.draw_shadow(self.screen, offset)
-
-        # Проверяем, находится ли персонаж в зоне occluder (над дверью)
-        character_rect_with_offset = pygame.Rect(
-            self.character.rect.x + offset,
-            self.character.rect.y,
-            self.character.rect.width,
-            self.character.rect.height
-        )
-
-        # Рисуем только ту часть персонажа которая НЕ перекрыта occluder
-        # Для этого используем clipping area
-        should_clip = False
-        clip_rect = None
-
-        for door in self.doors:
-            if door.visible:
-                occluder_with_offset = pygame.Rect(
-                    door.occluder_rect.x + offset,
-                    door.occluder_rect.y,
-                    door.occluder_rect.width,
-                    door.occluder_rect.height
-                )
-
-                # Если персонаж пересекается с occluder
-                if character_rect_with_offset.colliderect(occluder_with_offset):
-                    should_clip = True
-                    # Создаем область отсечения - вырезаем часть персонажа за occluder
-                    # Рисуем только нижнюю часть персонажа (ниже occluder)
-                    clip_rect = pygame.Rect(
-                        character_rect_with_offset.x,
-                        occluder_with_offset.bottom,
-                        character_rect_with_offset.width,
-                        character_rect_with_offset.bottom - occluder_with_offset.bottom
-                    )
-                    break
-
-        if should_clip and clip_rect:
-            # Создаем временную поверхность для персонажа
-            temp_surface = pygame.Surface((self.character.rect.width, self.character.rect.height), pygame.SRCALPHA)
-            # Рисуем персонажа на временной поверхности
-            self.character.draw(temp_surface, 0)
-            # Обрезаем и рисуем только видимую часть
-            clipped_surface = pygame.Surface((clip_rect.width, clip_rect.height), pygame.SRCALPHA)
-            src_area = pygame.Rect(
-                0,
-                clip_rect.top - character_rect_with_offset.top,
-                clip_rect.width,
-                clip_rect.height
-            )
-            clipped_surface.blit(temp_surface, (0, 0), src_area)
-            self.screen.blit(clipped_surface, (clip_rect.x, clip_rect.y))
+        # Отрисовка персонажа - проверяем моргание при состоянии blinking
+        if self.door_interaction_state == "blinking" and not self._blink_visible:
+            # Не рисуем персонажа в невидимой фазе моргания
+            pass
         else:
-            # Нет перекрытия - рисуем как обычно
-            self.character.draw(self.screen, offset)
+            self.character.draw_shadow(self.screen, offset)
+
+            # Проверяем, находится ли персонаж в зоне occluder (над дверью)
+            character_rect_with_offset = pygame.Rect(
+                self.character.rect.x + offset,
+                self.character.rect.y,
+                self.character.rect.width,
+                self.character.rect.height
+            )
+
+            # Рисуем только ту часть персонажа которая НЕ перекрыта occluder
+            # Для этого используем clipping area
+            should_clip = False
+            clip_rect = None
+
+            for door in self.doors:
+                if door.visible:
+                    occluder_with_offset = pygame.Rect(
+                        door.occluder_rect.x + offset,
+                        door.occluder_rect.y,
+                        door.occluder_rect.width,
+                        door.occluder_rect.height
+                    )
+
+                    # Если персонаж пересекается с occluder
+                    if character_rect_with_offset.colliderect(occluder_with_offset):
+                        should_clip = True
+                        # Создаем область отсечения - вырезаем часть персонажа за occluder
+                        # Рисуем только нижнюю часть персонажа (ниже occluder)
+                        clip_rect = pygame.Rect(
+                            character_rect_with_offset.x,
+                            occluder_with_offset.bottom,
+                            character_rect_with_offset.width,
+                            character_rect_with_offset.bottom - occluder_with_offset.bottom
+                        )
+                        break
+
+            if should_clip and clip_rect:
+                # Создаем временную поверхность для персонажа
+                temp_surface = pygame.Surface((self.character.rect.width, self.character.rect.height), pygame.SRCALPHA)
+                # Рисуем персонажа на временной поверхности
+                self.character.draw(temp_surface, 0)
+                # Обрезаем и рисуем только видимую часть
+                clipped_surface = pygame.Surface((clip_rect.width, clip_rect.height), pygame.SRCALPHA)
+                src_area = pygame.Rect(
+                    0,
+                    clip_rect.top - character_rect_with_offset.top,
+                    clip_rect.width,
+                    clip_rect.height
+                )
+                clipped_surface.blit(temp_surface, (0, 0), src_area)
+                self.screen.blit(clipped_surface, (clip_rect.x, clip_rect.y))
+            else:
+                # Нет перекрытия - рисуем как обычно
+                self.character.draw(self.screen, offset)
 
         if self.debug_mode:
             self._draw_debug()
