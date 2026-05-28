@@ -18,6 +18,7 @@ from scenes.level_scene import LevelScene
 from scenes.quiz_scene import QuizScene
 from scenes.authors_scene import AuthorsScene
 from scenes.settings_scene import SettingsScene
+from scenes.game_over_scene import GameOverScene
 from core.music_manager import MusicManager
 
 
@@ -113,6 +114,7 @@ class Game:
             "quiz": QuizScene(self),
             "authors": AuthorsScene(self),
             "settings": SettingsScene(self),
+            "game_over": GameOverScene(self),
         }
         self.switch_scene("menu")
 

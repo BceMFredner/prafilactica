@@ -192,6 +192,10 @@ class QuizScene(BaseScene):
         # Жизни игрока
         self.lives: int = 3
         self.max_lives: int = 3
+        # Текстуры сердец для отображения жизней
+        self.heart_full: Optional[pygame.Surface] = None
+        self.heart_empty: Optional[pygame.Surface] = None
+        self._load_heart_textures()
 
         # Анимации взаимодействия с дверью
         self.door_interaction_state: str = "none"  # none, approaching, interacting, entering, exiting, bumping, blinking
@@ -336,6 +340,16 @@ class QuizScene(BaseScene):
         self.active = True
         self._start_question(0)
 
+    def _load_heart_textures(self) -> None:
+        """Загрузка текстур сердец для отображения жизней."""
+        try:
+            self.heart_full = TextureManager.load_texture("assets/images/heart_full.png", size=(64, 64))
+            self.heart_empty = TextureManager.load_texture("assets/images/heart_empty.png", size=(64, 64))
+        except Exception as e:
+            print(f"Не удалось загрузить текстуры сердец: {e}")
+            self.heart_full = None
+            self.heart_empty = None
+
     def _load_background(self) -> None:
         """Загрузка фона викторины - одно фото, масштабированное только по высоте."""
         from config.settings import IMAGES_DIR
@@ -475,8 +489,8 @@ class QuizScene(BaseScene):
                         self._door_animation_start_x = self.character.x
 
                         if self.lives <= 0:
-                            # Если жизни кончились - переход в меню
-                            self.game.switch_scene("menu")
+                            # Если жизни кончились - показываем экран проигрыша
+                            self.game.switch_scene("game_over", quiz_completed=False)
 
     def update(self, dt: float) -> None:
         """Обновление логики сцены."""
@@ -634,12 +648,15 @@ class QuizScene(BaseScene):
         elif self.door_interaction_state == "bumping":
             # Неправильный выбор: сначала идем к двери с анимацией walk_up
             target_x = self.selected_door.rect.x - self.character.rect.width - 10
+
+            # Сохраняем нормальную Y позицию для возврата после анимации
+            normal_y = GROUND_Y-360
             
             # Фаза 1: подход к двери
             if elapsed < 0.5:
                 progress = elapsed / 0.5
                 self.character.x = int(self._door_animation_start_x + (target_x - self._door_animation_start_x+200) * progress)
-                self.character.y=int(600-(200*progress))
+                self.character.rect.y = int(normal_y - (120*progress))
                 # Запускаем анимацию walk_up если еще не запущена
                 if self.character.current_animation != self.walk_up_anim:
                     self.walk_up_anim.play(reset=True)
@@ -649,6 +666,7 @@ class QuizScene(BaseScene):
             else:
                 # Дошел до двери - переключаемся на анимацию bump
                 self.character.x = target_x+200
+                self.character.rect.y = normal_y - 120  # Держим Y позицию на уровне двери
                 self.door_interaction_state = "bump_impact"
                 self._interaction_timer = time.time()
                 self.bump_anim.play(reset=True)
@@ -676,47 +694,26 @@ class QuizScene(BaseScene):
 
 
         elif self.door_interaction_state == "blinking":
-
             # Персонаж моргает после получения урона - эффект прозрачности 70%
-
             blink_elapsed = time.time() - self._interaction_timer
-
             # Моргание: 4 цикла по 0.3 секунды (вкл/выкл по 0.15с) = 1.2 секунды всего
-
             cycle_duration = 0.3  # 0.15с видим + 0.15с невидим
-
             self._blink_state = int(blink_elapsed / cycle_duration)
-
             # Чередование видимости: чётные циклы - видим, нечётные - невидим
-
             self._blink_visible = (self._blink_state % 2 == 0)
-
             # Обновляем анимацию idle пока моргаем
-
             if self.character.animations and "idle" in self.character.animations:
                 idle_anim = self.character.animations["idle"]
-
                 idle_anim.update(int(dt * 1000))
-
                 self.character.current_animation = idle_anim
-
             # Моргание длится 1.2 секунды (4 цикла)
-
             if blink_elapsed >= 1.2:
                 # Возврат в нормальное состояние
-
-                self.character.rect.y = GROUND_Y - 80
-
                 self.door_interaction_state = "none"
-
                 self.answered = False
-
                 self.selected_idx = -1
-
                 self.selected_door = None
-
                 self._blink_timer = 0
-
                 self._blink_visible = True
 
     def draw(self) -> None:
@@ -919,11 +916,28 @@ class QuizScene(BaseScene):
         self.screen.blit(q_text, (VIRTUAL_WIDTH // 2 - q_text.get_width() // 2,
                                   VIRTUAL_HEIGHT - bg_height + 10))
 
-        # Отрисовка жизней
-        lives_font = pygame.font.Font(None, 36)
-        lives_text = f"Жизни: {'❤' * self.lives}{'♡' * (self.max_lives - self.lives)}"
-        lives_render = lives_font.render(lives_text, True, Colors.RED)
-        self.screen.blit(lives_render, (20, VIRTUAL_HEIGHT - bg_height - 50))
+        # Отрисовка жизней с использованием текстур сердец
+        heart_spacing = 55
+        start_x = 20
+        heart_y = VIRTUAL_HEIGHT - bg_height - 40
+
+        for i in range(self.max_lives):
+            if i < self.lives:
+                # Полное сердце
+                if self.heart_full:
+                    self.screen.blit(self.heart_full, (start_x + i * heart_spacing, heart_y))
+                else:
+                    # Fallback на символ если текстура не загружена
+                    heart_text = pygame.font.Font(None, 36).render("❤", True, Colors.RED)
+                    self.screen.blit(heart_text, (start_x + i * heart_spacing, heart_y))
+            else:
+                # Пустое сердце
+                if self.heart_empty:
+                    self.screen.blit(self.heart_empty, (start_x + i * heart_spacing, heart_y))
+                else:
+                    # Fallback на символ если текстура не загружена
+                    heart_text = pygame.font.Font(None, 36).render("♡", True, Colors.RED)
+                    self.screen.blit(heart_text, (start_x + i * heart_spacing, heart_y))
 
         if not self.answered:
             hint_font = pygame.font.Font(None, 32)
