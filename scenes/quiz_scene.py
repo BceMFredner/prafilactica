@@ -221,7 +221,7 @@ class QuizScene(BaseScene):
     def on_enter(self, level_name: str = "quiz") -> None:
         """Инициализация сцены викторины."""
         config = LEVEL_CONFIGS.get(level_name, LEVEL_CONFIGS["quiz"])
-
+        self.lives = 3
         self.level_width = config["width"]
 
         # Персонаж игрока
