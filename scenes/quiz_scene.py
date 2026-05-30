@@ -618,10 +618,10 @@ class QuizScene(BaseScene):
             # Вычисляем расстояние до верха двери
             distance_to_door_top = character_bottom_y - door_top_y -300
 
-            if elapsed < 1.2:
-                progress = elapsed / 1.2
+            if elapsed < 0.8:
+                progress = elapsed
                 # Двигаем персонажа вверх по Y (визуально поднимается)
-                self.character.rect.y = int((self.character.rect.y) - progress * distance_to_door_top)
+                self.character.rect.y = int((GROUND_Y-370) - (120 * progress))
                 # Обновляем анимацию walk_up
                 self.walk_up_anim.update(int(dt * 1000))
                 self.character.current_animation = self.walk_up_anim
@@ -660,7 +660,7 @@ class QuizScene(BaseScene):
                 scale = 1.0 - progress
 
                 # Подъем по Y на 200 пикселей во время уменьшения
-                y_offset = progress * 200
+                y_offset = progress * 80
 
                 # Сохраняем параметры для отрисовки
                 self._transition_scale = scale
@@ -813,12 +813,48 @@ class QuizScene(BaseScene):
                 q = self.questions[self.current_idx]
                 answer_text = q['opts'][door.answer_index]
                 font = pygame.font.Font(None, 32)
-                text = font.render(answer_text, True, Colors.WHITE)
-                text_bg = pygame.Surface((text.get_width() + 20, text.get_height() + 10), pygame.SRCALPHA)
-                text_bg.fill((0, 0, 0, 150))
-                door_center_x = door.rect.centerx + offset
-                self.screen.blit(text_bg, (door_center_x - text.get_width() // 2 - 10, door.rect.top - 40))
-                self.screen.blit(text, (door_center_x - text.get_width() // 2, door.rect.top - 35))
+                max_width = 250  # <-- Задайте максимальную ширину текстового блока
+
+                # 1. Разбиение текста на строки (Word Wrap)
+                words = answer_text.split(' ')
+                lines_text = []
+                current_line = ""
+
+                for word in words:
+                    test_line = current_line + (" " if current_line else "") + word
+                    if font.size(test_line)[0] <= max_width:
+                        current_line = test_line
+                    else:
+                        if current_line:
+                            lines_text.append(current_line)
+                        current_line = word
+                if current_line:
+                    lines_text.append(current_line)
+
+                # 2. Рендеринг строк
+                rendered_lines = [font.render(line, True, Colors.WHITE) for line in lines_text]
+
+                if rendered_lines:
+                    line_height = font.get_linesize()
+                    total_height = len(rendered_lines) * line_height
+                    max_line_width = max(line.get_width() for line in rendered_lines)
+
+                    # 3. Создание фона с учетом новой высоты
+                    text_bg = pygame.Surface((max_line_width + 20, total_height + 10), pygame.SRCALPHA)
+                    text_bg.fill((0, 0, 0, 150))
+
+                    door_center_x = door.rect.centerx + offset
+                    bg_x = door_center_x - (max_line_width + 20) // 2
+                    # Сдвигаем фон выше, чтобы многострочный текст не налезал на дверь
+                    bg_y = door.rect.top - total_height - 40
+
+                    self.screen.blit(text_bg, (bg_x, bg_y))
+
+                    # 4. Отрисовка каждой строки по центру
+                    for i, text_surface in enumerate(rendered_lines):
+                        line_x = door_center_x - text_surface.get_width() // 2
+                        line_y = bg_y + 5 + i * line_height
+                        self.screen.blit(text_surface, (line_x, line_y))
 
         # NPC
         if self.npc:
