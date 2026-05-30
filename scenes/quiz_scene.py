@@ -222,6 +222,9 @@ class QuizScene(BaseScene):
         self._transition_y_offset: float = 0.0
 
         self.debug_mode: bool = False
+        # Для управления озвучкой вопросов (отдельно от фоновой музыки)
+        self._active_quiz_sound: Optional[pygame.mixer.Sound] = None
+        self._sound_end_timer: Optional[int] = None
 
     def on_enter(self, level_name: str = "quiz") -> None:
         """Инициализация сцены викторины."""
@@ -397,6 +400,8 @@ class QuizScene(BaseScene):
             self.doors.append(door)
 
     def _start_question(self, idx: int) -> None:
+        # Останавливаем предыдущий звук
+        self._stop_quiz_sound()
         """Начало нового вопроса."""
         self.current_idx = idx
         self.answered = False
@@ -457,6 +462,7 @@ class QuizScene(BaseScene):
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
+                    self._stop_quiz_sound()
                     self.game.switch_scene("menu")
                     return
 
@@ -485,6 +491,8 @@ class QuizScene(BaseScene):
                 self.question_text = q['q']
                 for door in self.doors:
                     door.text_visible = True
+                # Проигрываем звук
+                self._play_quiz_sound(q)
 
         # Взаимодействие с дверями - запуск анимации
         if self.show_question and not self.answered and self.door_interaction_state == "none":
@@ -505,6 +513,54 @@ class QuizScene(BaseScene):
                         self.door_interaction_state = "bumping"
                         self._door_animation_start_x = self.character.x
                         self.lives -= 1
+
+    def _play_quiz_sound(self, question) -> None:
+        """Воспроизведение звука вопроса с учётом громкости и таймингов."""
+        if "sound" not in question or not question["sound"]:
+            return
+
+        try:
+            # Останавливаем предыдущий звук вопроса
+            self._stop_quiz_sound()
+
+            # Загружаем звук как Sound (отдельный канал)
+            sound = pygame.mixer.Sound(question["sound"])
+
+            # Применяем громкость голоса из настроек
+            voice_volume = getattr(self.game, 'voice_volume', 0.7)
+            sound.set_volume(voice_volume)
+
+            # Получаем тайминги
+            start_time = question.get("sound_start", 0.0)
+            end_time = question.get("sound_end", None)
+
+            # Воспроизводим
+            if start_time > 0:
+                # play(start=...) поддерживается в pygame 2.0+
+                sound.play(start=start_time)
+            else:
+                sound.play()
+
+            # Сохраняем ссылку и планируем остановку
+            self._active_quiz_sound = sound
+
+            if end_time is not None and end_time > start_time:
+                duration_ms = int((end_time - start_time) * 1000)
+                self._sound_end_timer = pygame.time.get_ticks() + duration_ms
+            else:
+                self._sound_end_timer = None
+
+        except Exception as e:
+            print(f"Ошибка воспроизведения озвучки: {e}")
+            self._active_quiz_sound = None
+            self._sound_end_timer = None
+
+    def _stop_quiz_sound(self) -> None:
+        """Остановка текущего звука вопроса."""
+        if hasattr(self, '_active_quiz_sound') and self._active_quiz_sound:
+            self._active_quiz_sound.stop()
+            self._active_quiz_sound = None
+            self._sound_end_timer = None
 
 
 
@@ -549,6 +605,11 @@ class QuizScene(BaseScene):
             # Обновление анимации игрока
             if hasattr(self.character, 'current_animation') and self.character.current_animation:
                 self.character.current_animation.update(int(dt * 1000))
+
+        # Проверка окончания звука по таймеру
+        if hasattr(self, '_sound_end_timer') and self._sound_end_timer:
+            if pygame.time.get_ticks() >= self._sound_end_timer:
+                self._stop_quiz_sound()
 
         # Обработка анимации взаимодействия с дверью
         self._update_door_interaction(dt)
@@ -701,6 +762,7 @@ class QuizScene(BaseScene):
                 self.character.rect.y = target_y
                 next_idx = self.current_idx + 1
                 if next_idx >= len(self.questions):
+                    self._stop_quiz_sound()
                     self.game.switch_scene("menu")
                 else:
                     self._start_question(next_idx)
@@ -750,6 +812,7 @@ class QuizScene(BaseScene):
                     self.lives_trigger=True
                     # Проверяем проигрыш сразу после получения урона - перед морганием
                     if self.lives <= 0:
+                        self._stop_quiz_sound()
                         self.game.switch_scene("game_over", quiz_completed=False)
                         self.lives = 3
                         self.lives_trigger = False
