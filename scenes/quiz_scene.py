@@ -175,7 +175,9 @@ class QuizScene(BaseScene):
         self.doors: List[QuizDoor] = []
 
         # Состояние викторины
-        self.questions = QUIZ_QUESTIONS
+        import random
+        self.questions = random.sample(QUIZ_QUESTIONS, 10)
+        self.current_idx = 0
         self.current_idx: int = 0
         self.active: bool = False
         self.answered: bool = False
