@@ -175,7 +175,12 @@ class QuizScene(BaseScene):
         self.doors: List[QuizDoor] = []
 
         # Состояние викторины
-        self.questions = QUIZ_QUESTIONS
+        import random
+        self.questions = random.sample(QUIZ_QUESTIONS, 10)
+        print("Выбранные вопросы:")
+        for i, q in enumerate(self.questions):
+            print(f"{i + 1}. {q['q'][:50]}...")
+        self.current_idx = 0
         self.current_idx: int = 0
         self.active: bool = False
         self.answered: bool = False
@@ -763,7 +768,9 @@ class QuizScene(BaseScene):
                 next_idx = self.current_idx + 1
                 if next_idx >= len(self.questions):
                     self._stop_quiz_sound()
-                    self.game.switch_scene("menu")
+                    # Подсчитываем количество ошибок (3 - оставшиеся жизни)
+                    errors = 3 - self.lives
+                    self.game.switch_scene("game_win", errors_count=errors)
                 else:
                     self._start_question(next_idx)
 
