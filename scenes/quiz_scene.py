@@ -769,8 +769,11 @@ class QuizScene(BaseScene):
                 if next_idx >= len(self.questions):
                     self._stop_quiz_sound()
                     # Подсчитываем количество ошибок (3 - оставшиеся жизни)
+                    # Делаем скриншот текущего виртуального экрана
+                    screenshot = self.game.virtual_screen.copy()
                     errors = 3 - self.lives
-                    self.game.switch_scene("game_win", errors_count=errors)
+                    self.game.switch_scene("game_win", errors_count=errors, screenshot=screenshot)
+                    return
                 else:
                     self._start_question(next_idx)
 
@@ -820,7 +823,10 @@ class QuizScene(BaseScene):
                     # Проверяем проигрыш сразу после получения урона - перед морганием
                     if self.lives <= 0:
                         self._stop_quiz_sound()
-                        self.game.switch_scene("game_over", quiz_completed=False)
+                        # Делаем скриншот текущего виртуального экрана
+                        screenshot = self.game.virtual_screen.copy()
+                        self.game.switch_scene("game_over", quiz_completed=False, screenshot=screenshot)
+                        return
                         self.lives = 3
                         self.lives_trigger = False
                         return

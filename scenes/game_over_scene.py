@@ -17,10 +17,17 @@ class GameOverScene(BaseScene):
         self.title_text: Optional[pygame.Surface] = None
         self.subtitle_text: Optional[pygame.Surface] = None
         self.quiz_completed: bool = True  # Был ли квиз завершен успешно
+        self.screenshot: Optional[pygame.Surface] = None  # Скриншот из QuizScene
 
-    def on_enter(self, quiz_completed: bool = True, **kwargs) -> None:
-        """Инициализация сцены проигрыша."""
+    def on_enter(self, quiz_completed: bool = True, screenshot: Optional[pygame.Surface] = None, **kwargs) -> None:
+        """Инициализация сцены проигрыша.
+
+        Args:
+            quiz_completed: Был ли квиз завершен успешно
+            screenshot: Скриншот экрана квиза в момент проигрыша
+        """
         self.quiz_completed = quiz_completed
+        self.screenshot = screenshot
 
         # Создаем кнопки
         menu_btn_x = MAIN_CENTER[0] - BUTTON_WIDTH // 2 - 310
@@ -51,7 +58,7 @@ class GameOverScene(BaseScene):
         for btn in self.buttons.values():
             btn.set_game(self.game)
 
-        # Загружаем фон
+        # Загружаем резервный фон (на случай, если скриншота нет)
         try:
             self.bg_image = pygame.image.load("./assets/images/backgroundquiz.png").convert()
             self.bg_image = pygame.transform.scale(self.bg_image, (VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
@@ -88,8 +95,10 @@ class GameOverScene(BaseScene):
 
     def draw(self) -> None:
         """Отрисовка сцены проигрыша."""
-        # Фон
-        if self.bg_image:
+        # Фон — используем скриншот из квиза, если он есть
+        if self.screenshot:
+            self.screen.blit(self.screenshot, (0, 0))
+        elif self.bg_image:
             self.screen.blit(self.bg_image, (0, 0))
         else:
             self.screen.fill(Colors.DARK_BLUE)
